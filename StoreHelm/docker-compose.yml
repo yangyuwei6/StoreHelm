@@ -1,0 +1,22 @@
+name: storehelm
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: storehelm_agent
+      POSTGRES_USER: storehelm
+      POSTGRES_PASSWORD: "${AGENT_POSTGRES_PASSWORD:-storehelm_pg_dev}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:

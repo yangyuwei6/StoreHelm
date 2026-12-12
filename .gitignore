@@ -1,0 +1,11 @@
+/commerce-agents-main/
+/StoreHelm/.git-backup/
+/.idea/
+
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+/commerce-go/configs/config.yaml

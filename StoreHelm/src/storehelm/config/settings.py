@@ -1,0 +1,32 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+@dataclass(frozen=True)
+class Settings:
+    model: str
+    mcp_url: str
+    postgres_dsn: str
+
+
+def load_settings() -> Settings:
+    load_dotenv(PROJECT_ROOT / ".env")
+    model = os.getenv("AGENT_MODEL", "deepseek:deepseek-v4-flash")
+    if model.startswith("deepseek:") and (api_key := os.getenv("deepseek_API_key")):
+        os.environ.setdefault("DEEPSEEK_API_KEY", api_key)
+
+    postgres_dsn = os.getenv("POSTGRES_DSN")
+    if not postgres_dsn:
+        raise RuntimeError("请在 Agent 环境变量中配置 POSTGRES_DSN")
+
+    return Settings(
+        model=model,
+        mcp_url=os.getenv("MCP_URL", "http://127.0.0.1:8081/mcp"),
+        postgres_dsn=postgres_dsn,
+    )

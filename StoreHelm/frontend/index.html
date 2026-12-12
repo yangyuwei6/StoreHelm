@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141d35">
+  <title>StoreHelm · 商品助手</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="会话导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>StoreHelm</span>
+      </div>
+      <button id="new-session" class="new-session" type="button"><span aria-hidden="true">＋</span> 新建会话</button>
+      <nav class="session-nav" aria-labelledby="session-heading">
+        <h2 id="session-heading">最近会话</h2>
+        <ul id="session-list"></ul>
+      </nav>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <h1>商品助手</h1>
+        <span id="header-status" role="status" hidden>待审批</span>
+      </header>
+
+      <section class="conversation" id="conversation" aria-label="对话内容" tabindex="0">
+        <div class="rail">
+          <div id="welcome" class="welcome">
+            <div class="welcome-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <h2>今天要处理什么商品？</h2>
+            <p>查询商品和 SKU，检查资料质量，或提交修改审批。</p>
+            <div class="examples">
+              <button type="button" data-question="查一下商品列表，显示前 3 条商品。">
+                <strong>查询商品</strong><span>查看商品列表和 SKU</span>
+              </button>
+              <button type="button" data-question="先帮我找出资料质量需要改进的商品，检查前 3 条并给出修改建议。">
+                <strong>检查资料</strong><span>找出缺失信息和改进项</span>
+              </button>
+            </div>
+          </div>
+          <div id="messages" role="log" aria-label="聊天消息" aria-live="polite"></div>
+          <div id="approval"></div>
+        </div>
+      </section>
+
+      <footer class="compose-area">
+        <div class="rail">
+          <p id="error" class="error" role="alert" hidden></p>
+          <form id="composer" class="composer">
+            <label for="question" class="sr-only">输入消息</label>
+            <textarea id="question" name="question" rows="2" placeholder="输入商品名称、SKU 或要修改的内容…"></textarea>
+            <button id="send" type="submit">发送</button>
+          </form>
+          <p id="composer-hint" class="hint">Enter 发送，Shift + Enter 换行</p>
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

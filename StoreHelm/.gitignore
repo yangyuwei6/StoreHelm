@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+.venv/
+*.exe
+/.idea/
+
+# 本地参考资料
+/commerce-agents-main/
+/docs/merchant-agent-reference-zh/
