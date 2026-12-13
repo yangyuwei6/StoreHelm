@@ -3,6 +3,7 @@ from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.tools import BaseTool
 
 from ..skills.loader import load_skills
+from .middleware import ToolErrorMiddleware
 from .prompts import SUMMARY_PROMPT, build_system_prompt
 from .state import StoreHelmState
 
@@ -22,5 +23,5 @@ def build_agent(model, tools: list[BaseTool], *, checkpointer, middleware=()):
         tools=[*tools, load_skill],
         system_prompt=build_system_prompt(skill_index),
         checkpointer=checkpointer,
-        middleware=[*middleware, summary],
+        middleware=[*middleware, ToolErrorMiddleware(), summary],
     )

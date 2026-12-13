@@ -1,7 +1,9 @@
 from pathlib import Path
 
 import yaml
-from langchain_core.tools import BaseTool, tool
+from langchain.tools import ToolRuntime, tool
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool
 
 
 def load_skills() -> tuple[str, BaseTool]:
@@ -31,11 +33,15 @@ def load_skills() -> tuple[str, BaseTool]:
         index.append(f"- `{name}`：{description.strip()}")
 
     @tool
-    def load_skill(skill_name: str) -> str:
+    def load_skill(skill_name: str, runtime: ToolRuntime) -> str | ToolMessage:
         """按系统提示词中的 Skill 名称加载完整的工作流程。"""
         if skill_name in skill_bodies:
             return skill_bodies[skill_name]
         available_skills = "、".join(skill_bodies) or "无"
-        return f"找不到 Skill `{skill_name}`。可用 Skill：{available_skills}。"
+        return ToolMessage(
+            content=f"找不到 Skill `{skill_name}`。可用 Skill：{available_skills}。",
+            tool_call_id=runtime.tool_call_id,
+            status="error",
+        )
 
     return "\n".join(index), load_skill

@@ -97,6 +97,12 @@ h1, h2, h3, p { margin: 0; }
   border-left: 4px solid #c87e24; border-radius: .8rem; background: #fffdf8;
 }
 .approval-card h2 { font-size: 1.05rem; }
+.approval-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.revision-form label { display: block; font-weight: 600; }
+.revision-form textarea {
+  display: block; width: 100%; padding: .65rem; margin-top: .4rem; line-height: 1.5;
+  resize: vertical; border: 1px solid #cbd5e8; border-radius: .55rem; color: var(--ink); font-weight: 400;
+}
 .approval-card > p { margin: .35rem 0 .9rem; color: #6a5031; line-height: 1.5; }
 .change-list { margin: 0 0 .75rem; }
 .change-list div { display: grid; grid-template-columns: minmax(4.75rem, 20%) minmax(0, 1fr); gap: .65rem; padding: .3rem 0; }
@@ -119,6 +125,8 @@ h1, h2, h3, p { margin: 0; }
   border-radius: .55rem; font-weight: 650; white-space: nowrap;
 }
 #send:not(:disabled):hover, .confirm:not(:disabled):hover { background: #183fb7; }
+.confirm.secondary { color: var(--ink); background: #fff; border-color: #cbd5e8; }
+.confirm.secondary:not(:disabled):hover { background: #f0f4ff; border-color: #8095eb; }
 .hint { margin-top: .45rem; color: var(--muted); font-size: .8125rem; }
 .error { padding: .55rem .65rem; margin-bottom: .65rem; color: #9a2929; background: #fff1f1; border-radius: .45rem; line-height: 1.45; }
 

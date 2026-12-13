@@ -28,7 +28,11 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
         """
         detail = runtime.state.get("product_details", {}).get(str(id))
         if detail is None:
-            return "请先调用 get_product_detail，收到该商品的详情后再创建提案。"
+            return ToolMessage(
+                content="请先调用 get_product_detail，收到该商品的详情后再创建提案。",
+                tool_call_id=runtime.tool_call_id,
+                status="error",
+            )
         try:
             change_id = await service.create(
                 UUID(runtime.config["configurable"]["thread_id"]),
@@ -43,7 +47,7 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
             error = ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
             return Command(update={"messages": [error], "product_details": {str(id): None}})
         except ValueError as exc:
-            return str(exc)
+            return ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
         return {"change_id": str(change_id), "product_id": id, "message": "已生成修改提案，请查看审批卡片。"}
 
     return propose_product_update

@@ -26,6 +26,7 @@ const state = { sessions: [], activeId: null };
 let busy = "";
 let draftMessage = "";
 let proposals = [];
+let revision = null;
 
 function createSession() {
   const session = { id: crypto.randomUUID(), sessionId: null, messages: [] };
@@ -169,6 +170,41 @@ function appendChange(list, label, before, after) {
   list.append(row);
 }
 
+function revisionForm() {
+  const form = element("form", "revision-form");
+  const label = element("label", "", "修改意见");
+  const input = element("textarea");
+  input.rows = 3;
+  input.value = revision.text;
+  input.placeholder = "例如：标题再简短一点，保留原来的描述";
+  input.required = true;
+  input.disabled = Boolean(busy);
+  label.append(input);
+  const submit = element("button", "confirm", "提交修改意见");
+  submit.type = "submit";
+  submit.disabled = Boolean(busy) || !input.value.trim();
+  input.addEventListener("input", () => {
+    revision.text = input.value;
+    submit.disabled = !input.value.trim();
+  });
+  const cancel = element("button", "confirm secondary", "取消");
+  cancel.type = "button";
+  cancel.disabled = Boolean(busy);
+  cancel.addEventListener("click", () => {
+    revision = null;
+    renderApproval();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const feedback = input.value.trim();
+    if (feedback) sendMessage(`请修改待审提案 ${revision.id}。\n修改意见：${feedback}`);
+  });
+  const actions = element("div", "approval-actions");
+  actions.append(submit, cancel);
+  form.append(label, element("p", "hint", "生成新版提案后，仍需你批准才会更新商品。"), actions);
+  return form;
+}
+
 function renderApproval() {
   approvalPanel.replaceChildren();
   const labels = {pending: "待审批", applying: "处理中", applied: "已更新",
@@ -196,12 +232,24 @@ function renderApproval() {
     card.append(changes);
     if (proposal.result) card.append(element("p", "", proposal.result));
     if (proposal.status === "pending") {
-      for (const [decision, label] of [["approve", "批准"], ["reject", "拒绝"]]) {
-        const button = element("button", "confirm", label);
-        button.type = "button";
-        button.disabled = Boolean(busy);
-        button.addEventListener("click", () => submitDecision(proposal.change_id, decision));
-        card.append(button);
+      if (revision?.id === proposal.change_id) {
+        card.append(revisionForm());
+      } else {
+        const actions = element("div", "approval-actions");
+        const approve = element("button", "confirm", "批准");
+        const edit = element("button", "confirm secondary", "修改");
+        const reject = element("button", "confirm secondary", "拒绝");
+        approve.addEventListener("click", () => submitDecision(proposal.change_id, "approve"));
+        reject.addEventListener("click", () => submitDecision(proposal.change_id, "reject"));
+        edit.addEventListener("click", () => {
+          revision = { id: proposal.change_id, text: "" };
+          showError();
+          renderApproval();
+          approvalPanel.querySelector("textarea").focus();
+        });
+        for (const button of [approve, edit, reject]) button.disabled = Boolean(busy || revision);
+        actions.append(approve, edit, reject);
+        card.append(actions);
       }
     }
     approvalPanel.append(card);
@@ -243,6 +291,7 @@ function render() {
 async function selectSession(id) {
   if (busy) return;
   state.activeId = id;
+  revision = null;
   saveSessions();
   proposals = [];
   question.value = "";
@@ -270,13 +319,13 @@ async function syncSession(session) {
   proposals = snapshot.changes;
 }
 
-async function sendMessage() {
-  const text = question.value.trim();
+async function sendMessage(revisionMessage = "") {
+  const text = revisionMessage || question.value.trim();
   if (busy || !text) return;
   const session = activeSession();
   busy = "message";
   draftMessage = text;
-  question.value = "";
+  if (!revisionMessage) question.value = "";
   showError();
   render();
   try {
@@ -284,16 +333,20 @@ async function sendMessage() {
     if (session.sessionId) body.session_id = session.sessionId;
     await streamTurn(session, body);
   } catch (failure) {
-    question.value = text;
+    if (!revisionMessage) question.value = text;
     if (session.sessionId) {
       await syncSession(session).catch(() => {});
     }
     showError(failure.message);
   } finally {
+    if (revision && !proposals.some(item => item.change_id === revision.id && item.status === "pending")) {
+      revision = null;
+    }
     busy = "";
     draftMessage = "";
     render();
-    if (!question.disabled) question.focus();
+    if (revisionMessage && revision) approvalPanel.querySelector("textarea").focus();
+    else question.focus();
   }
 }
 
@@ -316,6 +369,7 @@ async function submitDecision(changeId, decision) {
 }
 
 newSession.addEventListener("click", () => {
+  revision = null;
   if (activeSession().sessionId || activeSession().messages.length) createSession();
   proposals = [];
   question.value = "";
