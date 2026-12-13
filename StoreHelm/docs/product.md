@@ -6,33 +6,40 @@
 
 ## 第一步，决定模型能做什么
 
-[main.py](../src/storehelm/main.py) 在 FastAPI 生命周期中打开连接池、准备数据库和检查点、加载 MCP 工具。接着看 [bootstrap.py](../src/storehelm/bootstrap.py) 的两个返回值。
+[main.py](../src/storehelm/main.py) 在 FastAPI 生命周期中打开连接池，委托 `bootstrap.build_services` 准备数据库、检查点和 MCP 工具。[bootstrap.py](../src/storehelm/bootstrap.py) 中的 `build_capabilities` 汇总各模块的工具、审批执行器和中间件。
 
 - `agent_tools` 交给 `agent/factory.py`。工厂再加入加载 Skill 的工具，创建 LangChain Agent。
 - `approvals` 交给审批路由。商品写工具只通过审批执行器使用。连接 MCP 后发现的工具需要显式选择才能交给模型。
+- `middleware` 交给 Agent 工厂。各模块共用 [StoreHelmState](../src/storehelm/agent/state.py)，商品中间件负责维护当前会话的详情快照。
 
 工具工厂用闭包保存服务对象。服务在启动时创建，可供多个请求使用。会话 ID 和工具调用 ID 则在每次调用时从 ToolRuntime 读取。不要把当前商家、当前商品或当前请求的消息存在共享服务属性里。
 
 ## 第二步，从聊天到待审批卡片
 
-1. `api/routes/chat.py` 获取会话锁并返回 SSE。锁的 PostgreSQL 实现位于 `persistence/session_lock.py`。
+1. `api/chat.py` 通过 `sessions/service.py` 预留会话并返回 SSE。`persistence/repositories/sessions.py` 中的 `SessionRepository.lock` 使用 PostgreSQL 锁防止同一会话并发执行。
 2. `agent/runtime.py` 把会话 ID 作为 LangGraph 的 thread_id 传入。模型根据提示词和 `skills/product/SKILL.md` 选择工具。Skill 可以描述如何挑选候选商品，不能保证模型一定遵循流程。
-3. [商品工具](../src/storehelm/modules/product/tools.py) 从成功的详情工具消息中提取商品 7 的最近快照。用户输入的「A」不能代替工具证据。Pydantic 在 `schemas.py` 检查字段和值。
-4. [提案服务](../src/storehelm/modules/product/proposals.py) 校验商品和字段，用会话 ID 与调用 ID 生成稳定的提案 ID。提案保存详情返回的 version 作为 expected_version。变更内容只保存本次涉及的字段，旧值是 `{"name":"A"}`，新值是 `{"name":"B"}`。
-5. `persistence/repositories/changes.py` 保存提案。替换操作在同一事务内检查原提案是否仍待审批。SSE 的 done 和重新打开会话都通过 `sessions.py` 组装消息与卡片。
+3. [商品中间件](../src/storehelm/modules/product/middleware.py) 将成功查询且 ID 匹配的详情写入 `product_details`，同一会话跨轮保留最近读取的 200 件商品。重查前撤销对应商品的旧快照，查询失败或同批结果互相矛盾时需要重新读取。
+4. [提案工具](../src/storehelm/modules/product/tools.py) 取出商品 7 的快照。[提案服务](../src/storehelm/modules/product/proposals.py) 在创建或修订前直接调用 MCP 核对商品 ID 和版本，查询结果不追加到模型消息。核对失败则使该快照失效，保留原提案。核对通过后用会话 ID 与调用 ID 生成提案 ID，保存快照版本作为 expected_version。变更内容仅包含涉及的字段，旧值是 `{"name":"A"}`，新值是 `{"name":"B"}`。
+5. `persistence/repositories/changes.py` 保存提案。替换操作在同一事务内检查原提案是否仍待审批。SSE 的 done 和重新打开会话都通过 `sessions/service.py` 组装消息与卡片。
 
 ## 第三步，用户点击批准
 
 这是一次独立的 HTTP 请求，无需再次运行模型。
 
-1. `api/routes/changes.py` 把决定交给 [ApprovalService](../src/storehelm/changes/service.py)。数据库只允许 pending 进入 applying 或 rejected。审批服务按 kind 找到商品执行函数。
-2. `ProductProposalService.apply` 将提案保存的版本和变更一起交给 MCP。Go 在同一条 SQL 中检查版本、更新所有字段并递增版本。即使另一个提案只修改了类目，旧版本的改名提案也会进入 conflict。旧提案缺少版本时需要重新提议。写入结果无法确认时返回 unknown，不能直接重试。
-3. `integrations/mcp/product.py` 负责把商品操作转换为 MCP 调用。Go 服务负责业务校验和实际更新。
-4. 审批结果存入 changes 表。聊天检查点可能仍然只有「等待审批」。下一轮模型可使用 `changes/tools.py` 中的只读工具按会话和提案 ID 查最新状态。
+1. `api/changes.py` 把决定交给 [ApprovalService](../src/storehelm/approvals/service.py)。批准时，只有 pending 能进入 applying，审批服务按 kind 找到商品执行函数。拒绝或替换时，原提案进入 discarded，result 记录作废原因。
+2. `ProductProposalService.apply` 通过 `integrations/mcp.py` 的 `call_tool` 调用 `update_product_content`，传入商品 ID、变更字段和提案保存的版本。旧提案缺少版本时需要重新提议。
+3. Go 在同一条 SQL 中检查版本、更新所有变更字段并递增版本。即使另一个提案只修改了类目，旧版本的改名提案也会进入 failed，result 记录失败原因。提案服务检查返回的商品 ID 和 `updated`，无法确认写入结果时返回 unknown，不能直接重试。
+4. 审批结果存入 changes 表。聊天检查点可能仍然只有「等待审批」。下一轮模型可使用 `approvals/tools.py` 中的只读工具按会话和提案 ID 查最新状态。
+
+## 商品属性如何修改
+
+提案工具和 Go PATCH 接口都接受属性补丁。例如 `{"attributes":{"材质":"纯棉","产地":null}}` 修改材质、删除产地并保留其他键。对象递归合并，数组整体替换。空的 `attributes` 对象会被忽略，只传空对象时请求无效。
+
+提案保存修改前后的完整属性，审批卡片只列出发生变化的顶层键。批准时根据两份快照计算补丁，Go 在版本校验通过后用 `JSON_MERGE_PATCH` 写入。旧提案也按原预览计算删除项。若旧提案要求新增值为 JSON null 的属性，补丁无法表达该操作，执行会失败并保留原数据。
 
 ## 练习，增加一种库存提案
 
-先写一个测试，描述 SKU 库存不足时应如何处理。然后增加 `modules/inventory/` 的输入模型、工具和提案服务，给它一个库存接口。在 `integrations/mcp/` 实现接口，在 `bootstrap.py` 注册模型工具和审批执行器。最后编写 Skill，说明如何定位 SKU 和向用户解释调整。只有商品与库存都需要的规则才考虑提取到公共代码。
+先写一个测试，描述 SKU 库存不足时应如何处理。然后增加 `modules/inventory/` 的输入模型、工具和提案服务。在 `__init__.py` 的 `build_module` 中把 MCP 写工具传给提案服务，分别返回模型可用的工具和审批执行器。将模块加入 `bootstrap.MODULES`，再编写 Skill，说明如何定位 SKU 和向用户解释调整。只有商品与库存都需要的规则才考虑提取到公共代码。
 
 ## 当前边界
 

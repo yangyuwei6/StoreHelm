@@ -134,6 +134,11 @@ func (r *productRepo) ListSKUsByFamilyID(ctx context.Context, familyID int64) ([
 
 func (r *productRepo) UpdateFamily(ctx context.Context, id, expectedVersion int64, changes map[string]any) error {
 	family := r.data.Query(ctx).ProductFamily
+	if patch, ok := changes["attributes"]; ok {
+		changes["attributes"] = gorm.Expr(
+			"JSON_MERGE_PATCH(COALESCE(attributes, JSON_OBJECT()), ?)", patch,
+		)
+	}
 	changes["version"] = gorm.Expr("version + 1")
 	result, err := family.WithContext(ctx).
 		Where(family.ID.Eq(id), family.Version.Eq(expectedVersion)).

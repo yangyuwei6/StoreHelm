@@ -7,7 +7,7 @@ from langchain_core.tools import BaseTool, tool
 def load_skills() -> tuple[str, BaseTool]:
     skill_bodies: dict[str, str] = {}
     index: list[str] = []
-    for path in sorted((Path(__file__).resolve().parents[1] / "skills").glob("*/SKILL.md")):
+    for path in sorted(Path(__file__).resolve().parent.glob("*/SKILL.md")):
         source = path.read_text(encoding="utf-8")
         frontmatter, separator, body = source.removeprefix("---\n").partition("\n---\n")
         if not source.startswith("---\n") or not separator or not body.strip():

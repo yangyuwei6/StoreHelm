@@ -18,7 +18,7 @@ class ProductContentChanges(BaseModel):
     long_description: str | None = None
     image_url: str | None = None
     attributes: Annotated[
-        dict[str, Any] | None, Field(description="完整商品属性对象，传 {} 清空")
+        dict[str, Any] | None, Field(description="仅传要修改的属性，嵌套对象递归合并，数组整体替换，键值为 null 时删除该键")
     ] = None
     content_quality: Literal["good", "needs_work", "poor"] | None = None
 
@@ -66,6 +66,8 @@ async def update_product_content(
 ) -> dict[str, Any]:
     """用户确认后更新商品资料，只写入 changes 中提供的字段。"""
     body = changes.model_dump(exclude_none=True)
+    if body.get("attributes") == {}:
+        del body["attributes"]
     if not body:
         raise ValueError("至少提供一个要修改的商品字段")
 

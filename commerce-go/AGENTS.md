@@ -1,30 +1,20 @@
 # commerce-go 开发约定
 
-## 测试文件
+## 模块边界
 
-- 每次验证结束后，删除本次创建的临时测试文件（包括 `*_test.go`），并确认项目中没有遗留本次测试文件。
-
-## Go 后端的模块边界
-
-- Handler 负责 HTTP 参数绑定、格式校验、调用 Service 和响应映射。业务规则、跨 Repo 编排和事务边界由 Service 负责。
-- 保留现有目录结构。按业务职责划分模块，每个 Repo 只读写本模块拥有的表。这个边界同时适用于 GORM Gen 查询和原生 SQL。
-- `data` 层负责本模块的数据访问。本模块内部可以联表、筛选和聚合。例如 `ProductRepo` 可以联查 `product` 和 `product_family`。
-- 一个用例需要调用多个模块的 Repo 时，在 `internal/service` 下按用例命名文件。由 Service 显式依赖所需的 Repo，负责调用顺序和返回字段的组装。
+- `internal/handler` 负责 HTTP 参数绑定、格式校验和响应映射。`internal/dto` 定义请求与响应结构，不直接将 GORM Model 作为 API 响应。
+- `internal/service` 实现业务规则、跨 Repo 编排和事务边界。按用例注入所需的 Repo，跨模块读取批量按 ID 查询，在 Service 组装结果。
+- `internal/repo` 定义接口，`internal/data` 实现数据访问，不导入 Service。每个 Repo 只访问本模块拥有的表，可在模块内联查和聚合。原生 SQL 同样遵守此边界。
 
 ## 事务
 
-- 需要事务的 Service 通过构造函数注入 `repo.Transaction`。同一事务涉及的 Repo 与事务管理器共享同一个 `*data.Data` 实例。
-- 所有 Repo 通过 `r.data.Query(ctx)` 获取查询对象，再用 `WithContext(ctx)` 执行 SQL。使用回调收到的 ctx，避免绕过事务。
-- 嵌套 `InTx` 复用外层事务，由最外层统一提交或回滚。内层返回错误或 panic 后，即使外层忽略错误或捕获 panic，事务也会回滚。普通 Repo 返回的错误仍需显式向外返回。
-- 事务回调内串行执行数据库操作，不向外传递事务上下文。
+- 多步写入需要一起生效时，由 Service 注入 `repo.Transaction` 并调用 `InTx`。相关 Repo 和事务管理器共享同一个 `*data.Data`。
+- 将回调的 `ctx` 传给所有参与事务的 Repo。统一通过 `r.data.Query(ctx)` 获取查询对象，用 `WithContext(ctx)` 执行 SQL。回调内串行操作，事务上下文不带出回调。
+- 显式向外返回 Repo 错误。嵌套 `InTx` 复用外层事务，由最外层提交或回滚。嵌套回调返回错误或触发 panic 后，外层不能再提交。
+- 跨模块读取确需一致快照时，让相关查询共享同一个只读事务快照。
 
-- 跨模块写入需要一起生效时，由 Service 确定事务边界。沿用项目的 `InTx` 机制，把同一个事务上下文传给参与写入的 Repo。任一步失败就返回错误并回滚整个事务。
-- 跨模块读取涉及一批记录时，按 ID 批量查询并在 Service 组装。确有同一时点读取的要求时，让相关查询共享一个只读事务快照。
+## 生成、启动与验证
 
-## 商品详情和搜索
-
-- `product_family` 是商品目录的主表，`product` 是 SKU 表。每条 SKU 必须关联商品主记录，单规格商品也按一条商品主记录和一条 SKU 存储。商品目录搜索按商品族 ID 分页，SKU 列表使用 SKU ID。
-- 类目、短描述和长描述仅保存在商品族上。新建商品族时由 Service 提供类目，已有商品族下的 SKU 不复制这些字段。
-- 商品族详情返回共享资料和 SKU 列表，无 SKU 时返回空数组。商品表不保存库存，当前商品接口不汇总库存。
-- 仓库、库存与销售模块暂不启用。保留迁移脚本和历史数据，GORM Gen 仅生成商品族和 SKU 的模型与查询代码。
-- data 层不导入 service。
+- 在 `commerce-go/` 执行 `docker compose up -d --wait mysql` 启动 MySQL，执行 `go run ./cmd/server -addr 127.0.0.1:8080` 启动 API。
+- 表结构变更后，先确认开发库已应用对应 SQL，再检查 `cmd/gen/generate.go` 的表清单，执行 `go run ./cmd/gen`。检查 `internal/data/model` 和 `internal/data/query` 的差异，不手改生成文件。
+- 用 `go build ./...` 检查编译，运行 `go test ./...` 并确认是否有实际测试。事务改动另行验证成功提交和失败回滚。

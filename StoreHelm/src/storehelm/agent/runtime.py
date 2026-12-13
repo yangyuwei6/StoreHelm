@@ -14,6 +14,8 @@ async def get_session_messages(agent: CompiledStateGraph, session_id: str) -> li
     messages = []
     for message in state.values.get("messages", []):
         if isinstance(message, HumanMessage):
+            if message.additional_kwargs.get("lc_source") == "summarization":
+                continue
             messages.append({"role": "user", "text": message.text})
         elif isinstance(message, AIMessage) and message.text:
             messages.append({"role": "assistant", "text": message.text})

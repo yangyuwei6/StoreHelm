@@ -1,15 +1,26 @@
 from langchain.agents import create_agent
+from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.tools import BaseTool
 
-from .load_skill import load_skills
-from .prompts.system import build_system_prompt
+from ..skills.loader import load_skills
+from .prompts import SUMMARY_PROMPT, build_system_prompt
+from .state import StoreHelmState
 
 
-def build_agent(model, tools: list[BaseTool], *, checkpointer):
+def build_agent(model, tools: list[BaseTool], *, checkpointer, middleware=()):
     skill_index, load_skill = load_skills()
+    summary = SummarizationMiddleware(
+        model=model,
+        trigger=("tokens", 40_000),
+        keep=("tokens", 10_000),
+        trim_tokens_to_summarize=None,
+        summary_prompt=SUMMARY_PROMPT,
+    )
     return create_agent(
         model=model,
+        state_schema=StoreHelmState,
         tools=[*tools, load_skill],
         system_prompt=build_system_prompt(skill_index),
         checkpointer=checkpointer,
+        middleware=[*middleware, summary],
     )

@@ -1,7 +1,7 @@
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from ..config.settings import PROJECT_ROOT
+from ..config import RESOURCE_ROOT
 
 
 def create_postgres_pool(dsn: str) -> AsyncConnectionPool:
@@ -15,7 +15,7 @@ def create_postgres_pool(dsn: str) -> AsyncConnectionPool:
 
 
 async def setup_tables(pool: AsyncConnectionPool) -> None:
-    migrations = PROJECT_ROOT / "migrations"
+    migrations = RESOURCE_ROOT / "migrations"
     async with pool.connection() as conn, conn.transaction():
         await conn.execute("SELECT pg_advisory_xact_lock(724021841)")
         for migration in sorted(migrations.glob("*.sql")):

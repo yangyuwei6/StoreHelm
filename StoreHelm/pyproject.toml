@@ -23,3 +23,7 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/storehelm"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"migrations" = "storehelm/migrations"
+"frontend" = "storehelm/frontend"

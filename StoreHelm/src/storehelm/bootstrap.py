@@ -1,28 +1,48 @@
-"""唯一装配入口。模型可见工具和审批执行器分别注册。"""
+"""装配会话、Agent 和审批服务。各业务模块显式声明可见工具与审批执行器。"""
 
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.tools import BaseTool
+from psycopg_pool import AsyncConnectionPool
 
-from .changes.service import ApprovalService
-from .changes.tools import build_pending_tool, build_status_tool
-from .changes.models import ChangeStore
-from .integrations.mcp.product import MCPProductGateway
-from .modules.product.proposals import PRODUCT_CONTENT_UPDATE, ProductProposalService
-from .modules.product.tools import build_proposal_tool
+from .agent.factory import build_agent
+from .approvals.service import ApprovalService, Executor
+from .approvals.tools import build_pending_tool, build_status_tool
+from .config import Settings
+from .integrations.mcp import load_mcp_tools
+from .modules import product
+from .persistence.checkpointer import setup_checkpointer
+from .persistence.database import setup_tables
+from .persistence.repositories.changes import ChangeRepository
+from .persistence.repositories.sessions import SessionRepository
+from .sessions.service import SessionService
+
+
+MODULES = (product,)
 
 
 def build_capabilities(
-    store: ChangeStore, tools: dict[str, BaseTool]
-) -> tuple[list[BaseTool], ApprovalService]:
-    gateway = MCPProductGateway(tools["update_product_content"])
-    products = ProductProposalService(store, gateway)
+    store: ChangeRepository, tools: dict[str, BaseTool]
+) -> tuple[list[BaseTool], ApprovalService, list[AgentMiddleware]]:
+    agent_tools = [build_pending_tool(store), build_status_tool(store)]
+    middleware: list[AgentMiddleware] = []
+    executors: dict[str, Executor] = {}
+    for module in MODULES:
+        visible, handlers, hooks = module.build_module(store, tools)
+        if duplicates := executors.keys() & handlers.keys():
+            raise ValueError(f"重复注册审批类型 {duplicates}")
+        agent_tools.extend(visible)
+        executors.update(handlers)
+        middleware.extend(hooks)
+    return agent_tools, ApprovalService(store, executors), middleware
 
-    # 写工具仅由审批执行器调用。不要把 MCP 返回的全部工具暴露给模型。
-    agent_tools = [
-        tools["search_products"],
-        tools["get_product_detail"],
-        build_proposal_tool(products),
-        build_pending_tool(store),
-        build_status_tool(store),
-    ]
-    approvals = ApprovalService(store, {PRODUCT_CONTENT_UPDATE: products.apply})
-    return agent_tools, approvals
+
+async def build_services(
+    settings: Settings, pool: AsyncConnectionPool
+) -> tuple[SessionService, ApprovalService]:
+    await setup_tables(pool)
+    checkpointer = await setup_checkpointer(pool)
+    changes = ChangeRepository(pool)
+    sessions = SessionRepository(pool, settings.postgres_dsn)
+    tools, approvals, middleware = build_capabilities(changes, await load_mcp_tools(settings.mcp_url))
+    agent = build_agent(settings.model, tools, checkpointer=checkpointer, middleware=middleware)
+    return SessionService(sessions, changes, agent), approvals

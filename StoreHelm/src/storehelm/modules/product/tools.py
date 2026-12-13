@@ -1,28 +1,15 @@
-from collections.abc import Sequence
 from typing import Annotated
 from uuid import UUID
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
+from langgraph.types import Command
 from pydantic import Field
 
-from ...changes.models import Values
-from .proposals import ProductProposalService
+from ...agent.state import StoreHelmState
+from .proposals import ProductProposalService, SnapshotError
 from .schemas import ProductContentChanges
-
-
-def latest_detail(messages: Sequence[BaseMessage], product_id: int) -> Values | None:
-    """只信任详情工具的实际返回值，忽略模型和用户提供的文本。"""
-    for message in reversed(messages):
-        if not isinstance(message, ToolMessage) or message.name != "get_product_detail":
-            continue
-        if message.status != "success" or not isinstance(message.artifact, dict):
-            continue
-        detail = message.artifact.get("structured_content")
-        if isinstance(detail, dict) and detail.get("id") == product_id:
-            return detail
-    return None
 
 
 def build_proposal_tool(service: ProductProposalService) -> BaseTool:
@@ -30,14 +17,18 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
     async def propose_product_update(
         id: Annotated[int, Field(gt=0)],
         changes: ProductContentChanges,
-        runtime: ToolRuntime,
+        runtime: ToolRuntime[None, StoreHelmState],
         replaces_change_id: UUID | None = None,
         note: Annotated[str | None, Field(description="用一句话说明修改依据，展示在审批卡片上")] = None,
     ):
-        """为已读详情的商品创建审批提案。修改已有待审批提案时传其 replaces_change_id。"""
-        detail = latest_detail(runtime.state["messages"], id)
+        """为当前会话已查过详情的商品创建待审提案。自动核对版本，返回 change_id，不直接写入商品。
+
+        id 使用商品主记录 ID。修订时将原待审提案 ID 传给 replaces_change_id，
+        changes 包含修订后仍需修改的全部字段。
+        """
+        detail = runtime.state.get("product_details", {}).get(str(id))
         if detail is None:
-            return "请先调用 get_product_detail 读取这个商品的完整详情，再创建提案。"
+            return "请先调用 get_product_detail，收到该商品的详情后再创建提案。"
         try:
             change_id = await service.create(
                 UUID(runtime.config["configurable"]["thread_id"]),
@@ -48,6 +39,9 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
                 replaces=replaces_change_id,
                 note=note,
             )
+        except SnapshotError as exc:
+            error = ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
+            return Command(update={"messages": [error], "product_details": {str(id): None}})
         except ValueError as exc:
             return str(exc)
         return {"change_id": str(change_id), "product_id": id, "message": "已生成修改提案，请查看审批卡片。"}

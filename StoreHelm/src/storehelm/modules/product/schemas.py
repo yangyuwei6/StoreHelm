@@ -13,7 +13,9 @@ class ProductContentChanges(BaseModel):
     short_description: str | None = Field(default=None, max_length=500)
     long_description: str | None = Field(default=None, max_length=5000)
     image_url: str | None = Field(default=None, max_length=2048)
-    attributes: dict[str, Any] | None = Field(default=None, description="完整属性对象，传 {} 清空")
+    attributes: dict[str, Any] | None = Field(
+        default=None, description="仅传要修改的属性，嵌套对象递归合并，数组整体替换，键值为 null 时删除该键"
+    )
     content_quality: Literal["good", "needs_work", "poor"] | None = None
 
     @model_validator(mode="after")

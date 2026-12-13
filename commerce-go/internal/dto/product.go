@@ -74,6 +74,6 @@ type UpdateProductRequest struct {
 	ShortDescription *string                    `json:"short_description,omitempty" binding:"omitempty,max=500"`
 	LongDescription  *string                    `json:"long_description,omitempty" binding:"omitempty,max=5000"`
 	ImageURL         *string                    `json:"image_url,omitempty" binding:"omitempty,max=2048"`
-	Attributes       map[string]json.RawMessage `json:"attributes,omitempty"`
+	Attributes       map[string]json.RawMessage `json:"attributes,omitempty"` // JSON Merge Patch：null 删除对应键，空对象忽略
 	ContentQuality   *string                    `json:"content_quality,omitempty" binding:"omitempty,oneof=good needs_work poor"`
 }

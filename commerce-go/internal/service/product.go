@@ -169,7 +169,7 @@ func (s *ProductService) UpdateProduct(ctx context.Context, id int64, req dto.Up
 	if req.ContentQuality != nil {
 		changes["content_quality"] = *req.ContentQuality
 	}
-	if req.Attributes != nil {
+	if len(req.Attributes) > 0 {
 		attributes, err := json.Marshal(req.Attributes)
 		if err != nil {
 			return fmt.Errorf("%w: invalid product attributes", apierrors.ErrInvalidProductInput)

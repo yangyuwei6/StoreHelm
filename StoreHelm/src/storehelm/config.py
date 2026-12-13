@@ -5,7 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PACKAGE_DIR = Path(__file__).resolve().parent
+RESOURCE_ROOT = PACKAGE_DIR if (PACKAGE_DIR / "migrations").is_dir() else PACKAGE_DIR.parents[1]
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    load_dotenv(PROJECT_ROOT / ".env")
+    load_dotenv((Path.cwd() if RESOURCE_ROOT == PACKAGE_DIR else RESOURCE_ROOT) / ".env")
     model = os.getenv("AGENT_MODEL", "deepseek:deepseek-v4-flash")
     if model.startswith("deepseek:") and (api_key := os.getenv("deepseek_API_key")):
         os.environ.setdefault("DEEPSEEK_API_KEY", api_key)

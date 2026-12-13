@@ -161,21 +161,37 @@ function displayField(value) {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 
+function appendChange(list, label, before, after) {
+  const row = element("div");
+  row.append(element("dt", "", label),
+    element("dd", "", `原值：${before === undefined ? "不存在" : displayField(before)}`),
+    element("dd", "", `拟改为：${after === undefined ? "删除" : displayField(after)}`));
+  list.append(row);
+}
+
 function renderApproval() {
   approvalPanel.replaceChildren();
-  const labels = {pending: "待审批", applying: "处理中", applied: "已更新", rejected: "已拒绝",
-    superseded: "已替换", conflict: "商品已变化", failed: "未写入", unknown: "结果待核实"};
+  const labels = {pending: "待审批", applying: "处理中", applied: "已更新",
+    discarded: "已作废", failed: "执行失败", unknown: "结果待核实"};
   for (const proposal of proposals) {
     const card = element("article", "approval-card");
     card.append(element("h2", "", `${proposal.target_name} #${proposal.target_id} · ${labels[proposal.status]}`));
     if (proposal.note) card.append(element("p", "", `修改理由：${proposal.note}`));
     const changes = element("dl", "change-list");
     for (const [field, value] of Object.entries(proposal.after_values)) {
-      const row = element("div");
-      row.append(element("dt", "", fieldLabels[field] ?? field),
-        element("dd", "", `原值：${displayField(proposal.before_values[field])}`),
-        element("dd", "", `拟改为：${displayField(value)}`));
-      changes.append(row);
+      const original = proposal.before_values[field];
+      if (field === "attributes" && proposal.kind === "product_content_update") {
+        const before = original ?? {};
+        for (const key of new Set([...Object.keys(before), ...Object.keys(value)])) {
+          const oldValue = Object.hasOwn(before, key) ? before[key] : undefined;
+          const newValue = Object.hasOwn(value, key) ? value[key] : undefined;
+          if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+            appendChange(changes, `商品属性 · ${key}`, oldValue, newValue);
+          }
+        }
+      } else {
+        appendChange(changes, fieldLabels[field] ?? field, original, value);
+      }
     }
     card.append(changes);
     if (proposal.result) card.append(element("p", "", proposal.result));

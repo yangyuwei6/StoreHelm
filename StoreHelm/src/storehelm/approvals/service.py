@@ -3,25 +3,29 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Literal
 from uuid import UUID
 
-from .models import Change, ChangeStore, ExecutionResult
+from .models import Change, ExecutionResult
+from ..persistence.repositories.changes import ChangeRepository
 
 logger = logging.getLogger(__name__)
+type Executor = Callable[[Change], Awaitable[ExecutionResult]]
 
 
 class ApprovalService:
     def __init__(
         self,
-        proposals: ChangeStore,
-        executors: Mapping[str, Callable[[Change], Awaitable[ExecutionResult]]],
+        proposals: ChangeRepository,
+        executors: Mapping[str, Executor],
     ):
         self._proposals = proposals
         self._executors = executors
 
     async def decide(self, change_id: UUID, decision: Literal["approve", "reject"]) -> Change | None:
-        approved = decision == "approve"
-        proposal = await self._proposals.decide(change_id, "applying" if approved else "rejected")
-        if proposal is None or not approved:
-            return proposal
+        if decision == "reject":
+            return await self._proposals.decide(change_id, "discarded", "用户已拒绝该提案。")
+
+        proposal = await self._proposals.decide(change_id, "applying", None)
+        if proposal is None:
+            return None
 
         execute = self._executors.get(proposal.kind)
         if execute is None:

@@ -3,13 +3,13 @@ from uuid import UUID
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 
-from .models import ChangeStore
+from ..persistence.repositories.changes import ChangeRepository
 
 
-def build_pending_tool(store: ChangeStore) -> BaseTool:
+def build_pending_tool(store: ChangeRepository) -> BaseTool:
     @tool
     async def get_pending_changes(runtime: ToolRuntime) -> dict:
-        """列出当前会话仍待审批的提案及修改前后的内容，最新提案在前。"""
+        """查询当前会话的待审提案，按创建时间倒序返回提案 ID、目标、理由和变更前后的值。"""
         session_id = UUID(runtime.config["configurable"]["thread_id"])
         pending = await store.pending_for_session(session_id)
         return {
@@ -30,10 +30,10 @@ def build_pending_tool(store: ChangeStore) -> BaseTool:
     return get_pending_changes
 
 
-def build_status_tool(store: ChangeStore) -> BaseTool:
+def build_status_tool(store: ChangeRepository) -> BaseTool:
     @tool
     async def get_change_status(change_id: UUID, runtime: ToolRuntime) -> dict:
-        """查询当前会话中一份提案的最新审批及执行状态。"""
+        """用 change_id 查询当前会话中单份提案的最新状态、提案理由和执行结果。仅 applied 表示写入成功。"""
         session_id = UUID(runtime.config["configurable"]["thread_id"])
         change = await store.get(session_id, change_id)
         if change is None:
