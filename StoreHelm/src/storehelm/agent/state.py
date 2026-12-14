@@ -15,4 +15,5 @@ def merge_product_details(current: ProductDetails, incoming: ProductDetails) -> 
 
 
 class StoreHelmState(AgentState):
+    memory_snapshot: NotRequired[str]
     product_details: NotRequired[Annotated[ProductDetails, merge_product_details]]

@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+from datetime import datetime
 from uuid import UUID
 
 from langgraph.graph.state import CompiledStateGraph
@@ -40,8 +41,8 @@ class SessionService:
             await self._store.touch(session_id, message[:80])
             yield session_id
 
-    def stream(self, session_id: UUID, message: str) -> AsyncIterator[str]:
-        return stream_turn(self._agent, str(session_id), message)
+    def stream(self, session_id: UUID, message: str, received_at: datetime) -> AsyncIterator[str]:
+        return stream_turn(self._agent, str(session_id), message, received_at)
 
     async def read(self, session_id: UUID) -> dict:
         if not await self._store.exists(session_id):

@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from datetime import datetime
 
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.runnables import RunnableConfig
@@ -23,10 +24,11 @@ async def get_session_messages(agent: CompiledStateGraph, session_id: str) -> li
 
 
 async def stream_turn(
-    agent: CompiledStateGraph, session_id: str, message: str
+    agent: CompiledStateGraph, session_id: str, message: str, received_at: datetime
 ) -> AsyncIterator[str]:
+    user = HumanMessage(message, additional_kwargs={"received_at": received_at})
     async for part in agent.astream(
-        {"messages": [{"role": "user", "content": message}]},
+        {"messages": [user]},
         config=session_config(session_id),
         stream_mode="messages",
         version="v2",

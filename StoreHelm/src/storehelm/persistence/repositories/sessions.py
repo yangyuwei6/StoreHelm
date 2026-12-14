@@ -39,6 +39,24 @@ class SessionRepository:
             cursor = await conn.execute("SELECT 1 FROM sessions WHERE session_id = %s", (session_id,))
             return await cursor.fetchone() is not None
 
+    async def memory_watermark(self, session_id: UUID) -> str | None:
+        async with self._pool.connection() as conn:
+            cursor = await conn.execute(
+                "SELECT memory_watermark FROM sessions WHERE session_id = %s", (session_id,)
+            )
+            row = await cursor.fetchone()
+            if row is None:
+                raise LookupError(session_id)
+            return row["memory_watermark"]
+
+    async def advance_watermark(self, conn: AsyncConnection, session_id: UUID, message_id: str):
+        cursor = await conn.execute(
+            "UPDATE sessions SET memory_watermark = %s WHERE session_id = %s",
+            (message_id, session_id),
+        )
+        if not cursor.rowcount:
+            raise LookupError(session_id)
+
     async def touch(self, session_id: UUID, title: str | None):
         async with self._pool.connection() as conn:
             await conn.execute(

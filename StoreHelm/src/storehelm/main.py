@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -18,8 +19,16 @@ from .persistence.database import create_postgres_pool
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = load_settings()
     async with create_postgres_pool(settings.postgres_dsn) as pool:
-        app.state.sessions, app.state.approvals = await build_services(settings, pool)
-        yield
+        app.state.sessions, app.state.approvals, queue = await build_services(settings, pool)
+        worker = asyncio.create_task(queue.run(), name="memory-consumer")
+        try:
+            yield
+        finally:
+            queue.close()
+            try:
+                await asyncio.wait_for(worker, timeout=10)
+            except TimeoutError:
+                logging.getLogger(__name__).warning("Memory queue shutdown timed out")
 
 
 app = FastAPI(lifespan=lifespan)

@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -22,6 +23,7 @@ class ChatMessage(BaseModel):
 
 
 async def reserve_session(body: ChatMessage, request: Request) -> AsyncIterator[UUID]:
+    request.state.received_at = datetime.now(UTC)
     try:
         async with request.app.state.sessions.reserve(body.session_id, body.message) as session_id:
             yield session_id
@@ -42,7 +44,7 @@ async def chat(
     async def events():
         yield f'event: session\ndata: {json.dumps({"session_id": str(session_id)})}\n\n'
         try:
-            async for text in sessions.stream(session_id, body.message):
+            async for text in sessions.stream(session_id, body.message, request.state.received_at):
                 yield f'event: token\ndata: {json.dumps({"text": text}, ensure_ascii=False)}\n\n'
             payload = await sessions.snapshot(session_id)
             yield f"event: done\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
