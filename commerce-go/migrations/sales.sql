@@ -24,6 +24,10 @@ CREATE TABLE sales_order_details (
     order_id BIGINT UNSIGNED NOT NULL COMMENT '销售订单ID',
     product_id BIGINT UNSIGNED NOT NULL COMMENT '商品ID',
     quantity BIGINT NOT NULL COMMENT '订购数量，按商品基本计量单位记录',
+    family_id BIGINT UNSIGNED NOT NULL COMMENT '成交时所属商品族ID',
+    product_name VARCHAR(255) NOT NULL COMMENT '成交时的商品族名称',
+    category VARCHAR(64) NOT NULL COMMENT '成交时所属品类',
+    unit_price DECIMAL(12, 2) UNSIGNED NOT NULL COMMENT '实际成交单价',
 
     PRIMARY KEY (id),
     UNIQUE KEY uk_sales_order_details_order_product (order_id, product_id),
@@ -31,9 +35,3 @@ CREATE TABLE sales_order_details (
     CONSTRAINT chk_sales_order_details_quantity CHECK (quantity > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='销售订单商品明细表';
-
--- 库存流水关联销售订单明细
-ALTER TABLE inventory_movements
-    ADD COLUMN sales_order_detail_id BIGINT UNSIGNED NULL COMMENT '销售明细ID，仅销售出库流水填写' AFTER product_id,
-    ADD UNIQUE KEY uk_inventory_movements_sales_order_detail (sales_order_detail_id),
-    MODIFY COLUMN action VARCHAR(24) COLLATE utf8mb4_0900_bin NOT NULL COMMENT '业务动作：opening_receipt-期初入库，sales_ship-销售出库';

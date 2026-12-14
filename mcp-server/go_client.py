@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -6,6 +6,16 @@ import httpx
 class GoBackendClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
+
+    async def sales_report(
+        self, report: Literal["overview", "trend", "products", "skus"], **filters: Any
+    ) -> dict[str, Any]:
+        params = {key: value for key, value in filters.items() if value is not None}
+        response = await self._http.get(f"/api/v1/sales/{report}", params=params)
+        if response.status_code == 400:
+            raise ValueError(response.json()["error"])
+        response.raise_for_status()
+        return response.json()
 
     async def search_products(
         self,

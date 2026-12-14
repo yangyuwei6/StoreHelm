@@ -14,7 +14,7 @@ func writeAPIError(c *gin.Context, err error) {
 		c.JSON(http.StatusConflict, gin.H{"error": apierrors.ErrProductVersionConflict.Error()})
 		return
 	}
-	if errors.Is(err, apierrors.ErrInvalidProductInput) {
+	if errors.Is(err, apierrors.ErrInvalidProductInput) || errors.Is(err, apierrors.ErrInvalidSalesInput) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

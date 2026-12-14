@@ -7,6 +7,7 @@ from mcp.server.fastmcp import FastMCP
 
 from go_client import GoBackendClient
 from tools.product import register_product_tools
+from tools.sales import register_sales_tools
 
 
 @asynccontextmanager
@@ -25,6 +26,7 @@ mcp = FastMCP(
     lifespan=lifespan,
 )
 register_product_tools(mcp)
+register_sales_tools(mcp)
 
 
 if __name__ == "__main__":

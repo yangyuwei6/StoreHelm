@@ -34,9 +34,12 @@ func main() {
 		FieldNullable: true,
 	})
 	generator.UseDB(db)
+	generator.WithImportPkgPath("github.com/shopspring/decimal")
 	generator.ApplyBasic(
 		generator.GenerateModel("product_family"),
 		generator.GenerateModel("product"),
+		generator.GenerateModel("sales_orders"),
+		generator.GenerateModel("sales_order_details", gen.FieldType("unit_price", "decimal.Decimal")),
 	)
 	generator.Execute()
 }

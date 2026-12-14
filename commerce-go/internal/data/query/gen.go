@@ -16,39 +16,49 @@ import (
 )
 
 var (
-	Q             = new(Query)
-	Product       *product
-	ProductFamily *productFamily
+	Q                = new(Query)
+	Product          *product
+	ProductFamily    *productFamily
+	SalesOrder       *salesOrder
+	SalesOrderDetail *salesOrderDetail
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
 	Product = &Q.Product
 	ProductFamily = &Q.ProductFamily
+	SalesOrder = &Q.SalesOrder
+	SalesOrderDetail = &Q.SalesOrderDetail
 }
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
-		db:            db,
-		Product:       newProduct(db, opts...),
-		ProductFamily: newProductFamily(db, opts...),
+		db:               db,
+		Product:          newProduct(db, opts...),
+		ProductFamily:    newProductFamily(db, opts...),
+		SalesOrder:       newSalesOrder(db, opts...),
+		SalesOrderDetail: newSalesOrderDetail(db, opts...),
 	}
 }
 
 type Query struct {
 	db *gorm.DB
 
-	Product       product
-	ProductFamily productFamily
+	Product          product
+	ProductFamily    productFamily
+	SalesOrder       salesOrder
+	SalesOrderDetail salesOrderDetail
 }
 
 func (q *Query) Available() bool { return q.db != nil }
 
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
-		db:            db,
-		Product:       q.Product.clone(db),
-		ProductFamily: q.ProductFamily.clone(db),
+		db:               db,
+		Product:          q.Product.clone(db),
+		ProductFamily:    q.ProductFamily.clone(db),
+		SalesOrder:       q.SalesOrder.clone(db),
+		SalesOrderDetail: q.SalesOrderDetail.clone(db),
 	}
 }
 
@@ -62,21 +72,27 @@ func (q *Query) WriteDB() *Query {
 
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
-		db:            db,
-		Product:       q.Product.replaceDB(db),
-		ProductFamily: q.ProductFamily.replaceDB(db),
+		db:               db,
+		Product:          q.Product.replaceDB(db),
+		ProductFamily:    q.ProductFamily.replaceDB(db),
+		SalesOrder:       q.SalesOrder.replaceDB(db),
+		SalesOrderDetail: q.SalesOrderDetail.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	Product       IProductDo
-	ProductFamily IProductFamilyDo
+	Product          IProductDo
+	ProductFamily    IProductFamilyDo
+	SalesOrder       ISalesOrderDo
+	SalesOrderDetail ISalesOrderDetailDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		Product:       q.Product.WithContext(ctx),
-		ProductFamily: q.ProductFamily.WithContext(ctx),
+		Product:          q.Product.WithContext(ctx),
+		ProductFamily:    q.ProductFamily.WithContext(ctx),
+		SalesOrder:       q.SalesOrder.WithContext(ctx),
+		SalesOrderDetail: q.SalesOrderDetail.WithContext(ctx),
 	}
 }
 
