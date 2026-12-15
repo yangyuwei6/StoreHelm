@@ -1616,6 +1616,7 @@ name = "storehelm-agent"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
     { name = "fastapi" },
     { name = "langchain" },
     { name = "langchain-deepseek" },
@@ -1632,6 +1633,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio", specifier = ">=4,<5" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "langchain", specifier = ">=1.5.3" },
     { name = "langchain-deepseek", specifier = ">=1.2.1" },

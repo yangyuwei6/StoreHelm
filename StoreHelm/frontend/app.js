@@ -18,6 +18,7 @@ const conversation = document.querySelector("#conversation");
 const welcome = document.querySelector("#welcome");
 const messages = document.querySelector("#messages");
 const approvalPanel = document.querySelector("#approval");
+const approvalStatus = document.querySelector("#approval-status");
 const headerStatus = document.querySelector("#header-status");
 const composer = document.querySelector("#composer");
 const question = document.querySelector("#question");
@@ -128,8 +129,26 @@ function element(tag, className, text) {
 }
 
 function showError(message = "") {
+  approvalStatus.hidden = true;
   error.textContent = message;
   error.hidden = !message;
+}
+
+function showDecision(proposal) {
+  const { target_name, status, result } = proposal;
+  if (status === "failed" || status === "unknown") {
+    const label = status === "failed" ? "更新失败" : "更新结果待核实";
+    showError(`${target_name} · ${label}。${result || ""}`);
+    return;
+  }
+  const text = {
+    applied: `✓ ${target_name} 已更新`,
+    discarded: `已拒绝对「${target_name}」的修改`,
+    applying: `正在更新「${target_name}」…`,
+  };
+  approvalStatus.dataset.status = status;
+  approvalStatus.textContent = text[status];
+  approvalStatus.hidden = false;
 }
 
 function renderMessage(message) {
@@ -214,7 +233,7 @@ function revisionForm() {
   return form;
 }
 
-function renderApproval() {
+function renderApproval(submission) {
   approvalPanel.replaceChildren();
   const labels = {pending: "待审批", applying: "处理中", applied: "已更新",
     discarded: "已作废", failed: "执行失败", unknown: "结果待核实"};
@@ -248,6 +267,10 @@ function renderApproval() {
         const approve = element("button", "confirm", "批准");
         const edit = element("button", "confirm secondary", "修改");
         const reject = element("button", "confirm secondary", "拒绝");
+        if (submission?.changeId === proposal.change_id) {
+          if (submission.decision === "approve") approve.textContent = "正在执行…";
+          else reject.textContent = "正在拒绝…";
+        }
         approve.addEventListener("click", () => submitDecision(proposal.change_id, "approve"));
         reject.addEventListener("click", () => submitDecision(proposal.change_id, "reject"));
         edit.addEventListener("click", () => {
@@ -265,7 +288,7 @@ function renderApproval() {
   }
 }
 
-function render() {
+function render({ submission, scrollToBottom = true } = {}) {
   const session = activeSession();
   sessionList.replaceChildren();
   for (const entry of state.sessions) {
@@ -293,8 +316,8 @@ function render() {
   question.disabled = Boolean(busy);
   send.disabled = question.disabled || !question.value.trim();
   for (const button of welcome.querySelectorAll("button")) button.disabled = Boolean(busy);
-  renderApproval();
-  conversation.scrollTop = conversation.scrollHeight;
+  renderApproval(submission);
+  if (scrollToBottom) conversation.scrollTop = conversation.scrollHeight;
 }
 
 async function selectSession(id) {
@@ -363,17 +386,18 @@ async function submitDecision(changeId, decision) {
   if (busy) return;
   busy = "approval";
   showError();
-  render();
+  render({ submission: { changeId, decision }, scrollToBottom: false });
   try {
     const response = await fetchResponse(`/api/v1/changes/${changeId}/decision`, { decision });
     const updated = await response.json();
     proposals = proposals.map(item => item.change_id === changeId ? updated : item);
+    showDecision(updated);
   } catch (failure) {
     await syncSession(activeSession()).catch(() => {});
     showError(failure.message);
   } finally {
     busy = "";
-    render();
+    render({ scrollToBottom: false });
   }
 }
 

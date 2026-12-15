@@ -9,7 +9,6 @@ from .agent.factory import build_agent
 from .approvals.service import ApprovalService, Executor
 from .approvals.tools import build_pending_tool, build_status_tool
 from .config import Settings
-from .integrations.mcp import load_mcp_tools
 from .memory.middleware import MemoryMiddleware
 from .memory.queue import MemoryQueue
 from .memory.service import MemoryService
@@ -41,13 +40,13 @@ def build_capabilities(
 
 
 async def build_services(
-    settings: Settings, pool: AsyncConnectionPool
+    settings: Settings, pool: AsyncConnectionPool, mcp_tools: dict[str, BaseTool]
 ) -> tuple[SessionService, ApprovalService, MemoryQueue]:
     await setup_tables(pool)
     checkpointer = await setup_checkpointer(pool)
     changes = ChangeRepository(pool)
     sessions = SessionRepository(pool, settings.postgres_dsn)
-    tools, approvals, middleware = build_capabilities(changes, await load_mcp_tools(settings.mcp_url))
+    tools, approvals, middleware = build_capabilities(changes, mcp_tools)
     extractor = init_chat_model(settings.model, max_retries=0)
     memory = MemoryService(pool, sessions, extractor)
     queue = MemoryQueue(memory.consume)

@@ -153,7 +153,10 @@ h1, h2, h3, p { margin: 0; }
 .confirm.secondary { color: var(--ink); background: #fff; border-color: #cbd5e8; }
 .confirm.secondary:not(:disabled):hover { background: #f0f4ff; border-color: #8095eb; }
 .hint { margin-top: .45rem; color: var(--muted); font-size: .8125rem; }
-.error { padding: .55rem .65rem; margin-bottom: .65rem; color: #9a2929; background: #fff1f1; border-radius: .45rem; line-height: 1.45; }
+#approval-status, .error { padding: .55rem .65rem; margin-bottom: .65rem; border-radius: .45rem; line-height: 1.45; overflow-wrap: anywhere; }
+#approval-status { color: #254796; background: #e6edff; }
+#approval-status[data-status="applied"] { color: #146043; background: #def6e9; }
+.error { color: #9a2929; background: #fff1f1; }
 
 @media (max-width: 700px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
