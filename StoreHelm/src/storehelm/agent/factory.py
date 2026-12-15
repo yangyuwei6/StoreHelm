@@ -3,12 +3,12 @@ from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.tools import BaseTool
 
 from ..skills.loader import load_skills
-from .middleware import ToolErrorMiddleware
+from .middleware import ToolErrorMiddleware, ToolRoundLimitMiddleware, with_beijing_time
 from .prompts import SUMMARY_PROMPT, build_system_prompt
 from .state import StoreHelmState
 
 
-def build_agent(model, tools: list[BaseTool], *, checkpointer, middleware=()):
+def build_agent(model, tools: list[BaseTool], *, checkpointer, max_tool_rounds: int, middleware=()):
     skill_index, load_skill = load_skills()
     summary = SummarizationMiddleware(
         model=model,
@@ -23,5 +23,11 @@ def build_agent(model, tools: list[BaseTool], *, checkpointer, middleware=()):
         tools=[*tools, load_skill],
         system_prompt=build_system_prompt(skill_index),
         checkpointer=checkpointer,
-        middleware=[*middleware, ToolErrorMiddleware(), summary],
+        middleware=[
+            *middleware,
+            with_beijing_time,
+            ToolRoundLimitMiddleware(max_tool_rounds),
+            ToolErrorMiddleware(),
+            summary,
+        ],
     )

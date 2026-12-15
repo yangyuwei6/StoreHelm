@@ -41,7 +41,7 @@ class SessionService:
             await self._store.touch(session_id, message[:80])
             yield session_id
 
-    def stream(self, session_id: UUID, message: str, received_at: datetime) -> AsyncIterator[str]:
+    def stream(self, session_id: UUID, message: str, received_at: datetime) -> AsyncIterator[tuple[str, dict]]:
         return stream_turn(self._agent, str(session_id), message, received_at)
 
     async def read(self, session_id: UUID) -> dict:

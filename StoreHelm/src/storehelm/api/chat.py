@@ -44,8 +44,8 @@ async def chat(
     async def events():
         yield f'event: session\ndata: {json.dumps({"session_id": str(session_id)})}\n\n'
         try:
-            async for text in sessions.stream(session_id, body.message, request.state.received_at):
-                yield f'event: token\ndata: {json.dumps({"text": text}, ensure_ascii=False)}\n\n'
+            async for event, data in sessions.stream(session_id, body.message, request.state.received_at):
+                yield f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
             payload = await sessions.snapshot(session_id)
             yield f"event: done\ndata: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
         except Exception:

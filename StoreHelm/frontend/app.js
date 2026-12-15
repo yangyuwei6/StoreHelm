@@ -1,3 +1,5 @@
+import { renderSalesCard } from "./sales.js";
+
 const api = "/api/v1/sessions";
 const storageKey = "storehelm-active-session";
 const fieldLabels = {
@@ -97,6 +99,11 @@ async function streamTurn(session, body) {
           case "token":
             appendToken(payload.text);
             break;
+          case "ui":
+            messages.querySelector("[data-stream-answer]")?.removeAttribute("data-stream-answer");
+            messages.append(renderSalesCard(payload));
+            conversation.scrollTop = conversation.scrollHeight;
+            break;
           case "done":
             result = payload;
             break;
@@ -125,7 +132,9 @@ function showError(message = "") {
   error.hidden = !message;
 }
 
-function renderMessage({ role, text }) {
+function renderMessage(message) {
+  const { role, text } = message;
+  if (role === "ui") return renderSalesCard(message);
   const item = element("article", `message message-${role}`);
   if (role !== "status") {
     item.append(element("p", "message-role", role === "user" ? "你" : "StoreHelm"));

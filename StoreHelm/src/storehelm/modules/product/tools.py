@@ -26,8 +26,8 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
         id 使用商品主记录 ID。修订时将原待审提案 ID 传给 replaces_change_id，
         changes 包含修订后仍需修改的全部字段。
         """
-        detail = runtime.state.get("product_details", {}).get(str(id))
-        if detail is None:
+        version = runtime.state.get("product_versions", {}).get(str(id))
+        if version is None:
             return ToolMessage(
                 content="请先调用 get_product_detail，收到该商品的详情后再创建提案。",
                 tool_call_id=runtime.tool_call_id,
@@ -38,14 +38,14 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
                 UUID(runtime.config["configurable"]["thread_id"]),
                 runtime.tool_call_id,
                 id,
-                detail,
+                version,
                 changes,
                 replaces=replaces_change_id,
                 note=note,
             )
         except SnapshotError as exc:
             error = ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
-            return Command(update={"messages": [error], "product_details": {str(id): None}})
+            return Command(update={"messages": [error], "product_versions": {str(id): None}})
         except ValueError as exc:
             return ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
         return {"change_id": str(change_id), "product_id": id, "message": "已生成修改提案，请查看审批卡片。"}

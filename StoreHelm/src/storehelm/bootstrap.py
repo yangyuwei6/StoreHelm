@@ -13,7 +13,7 @@ from .integrations.mcp import load_mcp_tools
 from .memory.middleware import MemoryMiddleware
 from .memory.queue import MemoryQueue
 from .memory.service import MemoryService
-from .modules import product
+from .modules import product, sales
 from .persistence.checkpointer import setup_checkpointer
 from .persistence.database import setup_tables
 from .persistence.repositories.changes import ChangeRepository
@@ -21,7 +21,7 @@ from .persistence.repositories.sessions import SessionRepository
 from .sessions.service import SessionService
 
 
-MODULES = (product,)
+MODULES = (product, sales)
 
 
 def build_capabilities(
@@ -52,5 +52,11 @@ async def build_services(
     memory = MemoryService(pool, sessions, extractor)
     queue = MemoryQueue(memory.consume)
     middleware.append(MemoryMiddleware(memory, queue))
-    agent = build_agent(settings.model, tools, checkpointer=checkpointer, middleware=middleware)
+    agent = build_agent(
+        settings.model,
+        tools,
+        checkpointer=checkpointer,
+        max_tool_rounds=settings.max_tool_rounds,
+        middleware=middleware,
+    )
     return SessionService(sessions, changes, agent), approvals, queue

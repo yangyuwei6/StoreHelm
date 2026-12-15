@@ -14,6 +14,7 @@ class Settings:
     model: str
     mcp_url: str
     postgres_dsn: str
+    max_tool_rounds: int
 
 
 def load_settings() -> Settings:
@@ -26,8 +27,13 @@ def load_settings() -> Settings:
     if not postgres_dsn:
         raise RuntimeError("请在 Agent 环境变量中配置 POSTGRES_DSN")
 
+    max_tool_rounds = int(os.getenv("MAX_TOOL_ROUNDS", "8"))
+    if max_tool_rounds < 1:
+        raise ValueError("MAX_TOOL_ROUNDS 必须为正整数")
+
     return Settings(
         model=model,
         mcp_url=os.getenv("MCP_URL", "http://127.0.0.1:8081/mcp"),
         postgres_dsn=postgres_dsn,
+        max_tool_rounds=max_tool_rounds,
     )

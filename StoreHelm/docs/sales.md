@@ -1,6 +1,6 @@
 # Sales 销售分析设计
 
-**当前进度**　Go 和 MCP 现有三个接口，StoreHelm 尚未接入 Sales。本文描述下一版目标。保留概览和趋势并精简参数，用单期商品排行和指定 SKU 查询替换 `/sales/ranking` 和 `get_sales_ranking`。现有商品排行已改为读取销售明细中的名称快照。
+StoreHelm 通过 [Sales 模块](../src/storehelm/modules/sales/__init__.py) 接入四个只读 MCP 工具。简单查询可直接调用工具，经营分析按需加载 [performance-insights](../src/storehelm/skills/performance-insights/SKILL.md)。每次模型调用时，公共中间件在系统提示词中提供当前北京时间和星期。
 
 ## 1. 从经营诊断出发
 
@@ -171,7 +171,13 @@ SalesService 只依赖 SalesRepo。四个接口都只查询销售订单和销售
 
 [MCP 服务](../../mcp-server/AGENTS.md) 在 `tools/sales.py` 声明四个只读工具，通过 `go_client.py` 调用 Go。返回结构化数据，区分参数错误、上游失败和有效空结果。StoreHelm 在 `modules/sales/__init__.py` 选择这四个工具，在 [bootstrap.py](../src/storehelm/bootstrap.py) 注册，无需新增销售审批或状态字段。
 
-## 5. 实施后验收
+## 5. 销售结果展示
+
+模型按需调用 StoreHelm 本地工具 `present_sales`，用 `source_id` 引用已成功查询的 `tool_call_id`。概览、趋势、商品榜和 SKU 统计分别展示为指标卡片、折线图、横向柱状图和表格。趋势必须选择 `revenue`、`orders` 或 `units_sold`，商品榜沿用查询时的排序指标。多期结果分别展示，变化率和推算写在回答中。
+
+数据从当前会话的 `ToolMessage.artifact.structured_content` 读取。展示工具通过 SSE 的 `ui` 事件发送组件，展示消息只保存原消息 ID 和显示参数。会话快照用原消息恢复图表。摘要压缩移除原消息后，旧图表不再回放，需要再次查询。没有额外缓存或数据库表。
+
+## 6. 实施后验收
 
 | 场景 | 预期结果 |
 |---|---|
