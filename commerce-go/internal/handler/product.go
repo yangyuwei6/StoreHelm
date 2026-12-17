@@ -34,7 +34,7 @@ func (h *ProductHandler) CreateProduct(c *gin.Context) {
 }
 
 func (h *ProductHandler) GetSKUByID(c *gin.Context) {
-	var path dto.SKUIDRequest
+	var path dto.IDRequest
 	if err := c.ShouldBindUri(&path); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid SKU ID"})
 		return
@@ -66,7 +66,7 @@ func (h *ProductHandler) ListSKUs(c *gin.Context) {
 }
 
 func (h *ProductHandler) UpdateSKU(c *gin.Context) {
-	var path dto.SKUIDRequest
+	var path dto.IDRequest
 	if err := c.ShouldBindUri(&path); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid SKU ID"})
 		return
@@ -102,7 +102,7 @@ func (h *ProductHandler) ListProducts(c *gin.Context) {
 }
 
 func (h *ProductHandler) GetProductDetail(c *gin.Context) {
-	var path dto.ProductIDRequest
+	var path dto.IDRequest
 	if err := c.ShouldBindUri(&path); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product family ID"})
 		return
@@ -117,7 +117,7 @@ func (h *ProductHandler) GetProductDetail(c *gin.Context) {
 }
 
 func (h *ProductHandler) UpdateProduct(c *gin.Context) {
-	var path dto.ProductIDRequest
+	var path dto.IDRequest
 	if err := c.ShouldBindUri(&path); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid product family ID"})
 		return

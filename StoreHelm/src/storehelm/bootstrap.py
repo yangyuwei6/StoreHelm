@@ -12,7 +12,7 @@ from .config import Settings
 from .memory.middleware import MemoryMiddleware
 from .memory.queue import MemoryQueue
 from .memory.service import MemoryService
-from .modules import product, sales
+from .modules import inventory, product, sales
 from .persistence.checkpointer import setup_checkpointer
 from .persistence.database import setup_tables
 from .persistence.repositories.changes import ChangeRepository
@@ -20,7 +20,7 @@ from .persistence.repositories.sessions import SessionRepository
 from .sessions.service import SessionService
 
 
-MODULES = (product, sales)
+MODULES = (product, sales, inventory)
 
 
 def build_capabilities(

@@ -36,6 +36,9 @@ func main() {
 	generator.UseDB(db)
 	generator.WithImportPkgPath("github.com/shopspring/decimal")
 	generator.ApplyBasic(
+		generator.GenerateModel("warehouses"),
+		generator.GenerateModel("inventories"),
+		generator.GenerateModel("inventory_movements"),
 		generator.GenerateModel("product_family"),
 		generator.GenerateModel("product"),
 		generator.GenerateModel("sales_orders"),

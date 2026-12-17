@@ -1,6 +1,6 @@
 # Sales 销售分析设计
 
-StoreHelm 通过 [Sales 模块](../src/storehelm/modules/sales/__init__.py) 接入四个只读 MCP 工具。简单查询可直接调用工具，经营分析按需加载 [performance-insights](../src/storehelm/skills/performance-insights/SKILL.md)。每次模型调用时，公共中间件在系统提示词中提供当前北京时间和星期。
+StoreHelm 通过 [Sales 模块](../src/storehelm/modules/sales/__init__.py) 接入四个只读 MCP 工具。简单查询可直接调用工具，经营分析按需加载 [sales](../src/storehelm/skills/sales/SKILL.md)。每次模型调用时，公共中间件在系统提示词中提供当前北京时间和星期。
 
 ## 1. 从经营诊断出发
 
@@ -15,7 +15,7 @@ StoreHelm 通过 [Sales 模块](../src/storehelm/modules/sales/__init__.py) 接�
 | 这款商品哪个颜色卖得好？ | 用 Product 定位商品，取详情中的 SKU ID 和规格，批量查销量。相同颜色有多个尺码时按颜色合计 |
 | 哪些 SKU 需要补货？ | 待 Inventory 接入后，由库存模块提供候选 SKU 和可用库存，Sales 批量提供同期销量。仅凭商品榜无法覆盖低销量或零销量 SKU |
 
-经营诊断规则放在 `src/storehelm/skills/performance-insights/SKILL.md`。Skill 指导模型选择下一步，不保证固定调用顺序。不为单个报表单独创建 Skill。
+经营诊断规则放在 `src/storehelm/skills/sales/SKILL.md`。Skill 指导模型选择下一步，不保证固定调用顺序。不为单个报表单独创建 Skill。
 
 **按意图确定周期**
 
@@ -173,7 +173,9 @@ SalesService 只依赖 SalesRepo。四个接口都只查询销售订单和销售
 
 ## 5. 销售结果展示
 
-模型按需调用 StoreHelm 本地工具 `present_sales`，用 `source_id` 引用已成功查询的 `tool_call_id`。概览、趋势、商品榜和 SKU 统计分别展示为指标卡片、折线图、横向柱状图和表格。趋势必须选择 `revenue`、`orders` 或 `units_sold`，商品榜沿用查询时的排序指标。多期结果分别展示，变化率和推算写在回答中。
+销售查询成功后，[销售中间件](../src/storehelm/modules/sales/middleware.py) 将本次查询的 `tool_call_id` 作为 `source_id` 写入模型可见的结果首行。模型按需复制该编号调用 `present_sales`。编号必须唯一对应一次查询和一条同名工具的成功结果。核对编号后仍无法匹配时，用现有数据作文字回答。
+
+概览、趋势、商品榜和 SKU 统计分别展示为指标卡片、折线图、横向柱状图和表格。趋势必须选择 `revenue`、`orders` 或 `units_sold`，商品榜沿用查询时的排序指标。多期结果分别展示，变化率和推算写在回答中。
 
 数据从当前会话的 `ToolMessage.artifact.structured_content` 读取。展示工具通过 SSE 的 `ui` 事件发送组件，展示消息只保存原消息 ID 和显示参数。会话快照用原消息恢复图表。摘要压缩移除原消息后，旧图表不再回放，需要再次查询。没有额外缓存或数据库表。
 

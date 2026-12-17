@@ -8,14 +8,17 @@ import (
 
 // ProductSearchItem 是商品目录中的商品族摘要。
 type ProductSearchItem struct {
-	ID             int64   `json:"id"`
-	Name           string  `json:"name"`
-	Category       string  `json:"category"`
-	ContentQuality *string `json:"content_quality"`
+	ID             int64
+	Name           string
+	Category       string
+	ContentQuality *string
 }
 
 // ProductRepo 定义商品持久化操作，由 data 层实现。
 type ProductRepo interface {
+	// 批量读取已有 SKU，缺失的 ID 不返回。
+	GetSKUsByIDs(ctx context.Context, ids []int64) ([]*model.Product, error)
+
 	// 创建商品族并回填主键。
 	CreateFamily(ctx context.Context, family *model.ProductFamily) error
 

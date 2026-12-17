@@ -1,7 +1,7 @@
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from pydantic import Field
 
 from ...agent.state import StoreHelmState
@@ -14,36 +14,42 @@ SALES_VIEWS = {
 }
 
 
+def find_sales_query(messages: list[BaseMessage], source_id: str) -> tuple[ToolMessage, dict[str, Any]] | None:
+    """只有调用和结果都唯一且工具名一致时才展示，失败的重试也参与判重。"""
+    calls = []
+    results = []
+    for message in messages:
+        if isinstance(message, AIMessage):
+            calls.extend(call for call in message.tool_calls if call["id"] == source_id)
+        elif isinstance(message, ToolMessage) and message.tool_call_id == source_id:
+            results.append(message)
+
+    if len(calls) != 1 or len(results) != 1:
+        return None
+    call, result = calls[0], results[0]
+    if result.status != "success" or result.name not in SALES_VIEWS or call["name"] != result.name:
+        return None
+    if not isinstance(result.artifact, dict) or not isinstance(result.artifact.get("structured_content"), dict):
+        return None
+    return result, call["args"]
+
+
 @tool
 def present_sales(
-    source_id: Annotated[str, Field(description="已完成的销售查询的 tool_call_id")],
+    source_id: Annotated[str, Field(description="原样复制销售查询结果首行的 source_id 值")],
     runtime: ToolRuntime[None, StoreHelmState],
     metric: Literal["revenue", "orders", "units_sold"] | None = None,
 ) -> ToolMessage:
-    """展示已有销售结果，一次一份。每日趋势须选 metric，概览、商品榜和 SKU 表省略 metric。"""
-    messages = runtime.state["messages"]
-    sources = [
-        msg
-        for msg in messages
-        if isinstance(msg, ToolMessage)
-        and msg.name in SALES_VIEWS
-        and msg.status == "success"
-        and isinstance(msg.artifact, dict)
-        and isinstance(msg.artifact.get("structured_content"), dict)
-    ]
-    matches = [msg for msg in sources if msg.tool_call_id == source_id]
-    if len(matches) != 1:
-        available = [
-            (msg.tool_call_id, msg.name, msg.artifact["structured_content"]["period"])
-            for msg in sources[-4:]
-        ]
+    """按需展示已有销售图表。简单数字直接回答。每日趋势须选 metric，概览、商品榜和 SKU 表省略 metric。"""
+    query = find_sales_query(runtime.state["messages"], source_id)
+    if query is None:
         return ToolMessage(
-            content=f"引用无效或不唯一。最近的查询如下，找不到目标时请重新查询。{available}",
+            content="无法匹配销售结果。请核对查询结果首行的 source_id，不要猜测编号。仍无法匹配时用文字回答。",
             tool_call_id=runtime.tool_call_id,
             status="error",
         )
 
-    source = matches[0]
+    source, args = query
     is_trend = source.name == "get_sales_trend"
     if is_trend != (metric is not None):
         return ToolMessage(
@@ -53,18 +59,6 @@ def present_sales(
         )
 
     # 范围和排序取自原始查询参数，展示工具不允许重写。
-    args = next((
-        call["args"]
-        for msg in reversed(messages) if isinstance(msg, AIMessage)
-        for call in msg.tool_calls
-        if call["id"] == source_id and call["name"] == source.name
-    ), None)
-    if args is None:
-        return ToolMessage(
-            content="原始查询参数已不在上下文中，请先重新查询。",
-            tool_call_id=runtime.tool_call_id,
-            status="error",
-        )
     view = {
         "component": SALES_VIEWS[source.name],
         "metric": metric or args.get("sort_by", "revenue"),

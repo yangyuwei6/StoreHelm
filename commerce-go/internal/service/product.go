@@ -19,10 +19,12 @@ type ProductService struct {
 	tx       repo.Transaction
 }
 
+// NewProductService 创建商品服务，负责商品族和 SKU 的管理。
 func NewProductService(products repo.ProductRepo, tx repo.Transaction) *ProductService {
 	return &ProductService{products: products, tx: tx}
 }
 
+// CreateProduct 创建 SKU，未指定所属商品族时同时创建商品族。
 func (s *ProductService) CreateProduct(ctx context.Context, req dto.CreateProductRequest) (*dto.SKUResponse, error) {
 	var created *model.Product
 	err := s.tx.InTx(ctx, func(ctx context.Context) error {
@@ -56,6 +58,7 @@ func (s *ProductService) CreateProduct(ctx context.Context, req dto.CreateProduc
 	return toSKUResponse(created), nil
 }
 
+// GetSKUByID 根据 SKU ID 查询单个规格的详细资料。
 func (s *ProductService) GetSKUByID(ctx context.Context, id int64) (*dto.SKUResponse, error) {
 	sku, err := s.products.GetSKUByID(ctx, id)
 	if err != nil {
@@ -64,6 +67,7 @@ func (s *ProductService) GetSKUByID(ctx context.Context, id int64) (*dto.SKUResp
 	return toSKUResponse(sku), nil
 }
 
+// ListSKUs 按 SKU ID 升序分页查询商品规格。
 func (s *ProductService) ListSKUs(ctx context.Context, req dto.PaginationRequest) (*dto.ListSKUsResponse, error) {
 	items, hasMore, err := s.products.ListSKUs(ctx, req.Cursor, req.PageSize)
 	if err != nil {
@@ -76,6 +80,7 @@ func (s *ProductService) ListSKUs(ctx context.Context, req dto.PaginationRequest
 	return response, nil
 }
 
+// UpdateSKU 更新指定 SKU 的名称、单位、成本或启用状态，未提交的字段保持不变。
 func (s *ProductService) UpdateSKU(ctx context.Context, id int64, req dto.UpdateSKURequest) error {
 	changes := make(map[string]any, 4)
 	if req.Name != nil {
@@ -97,18 +102,28 @@ func (s *ProductService) UpdateSKU(ctx context.Context, id int64, req dto.Update
 	return s.products.UpdateSKU(ctx, id, changes)
 }
 
+// ListProducts 按关键词、类目和资料质量分页搜索商品族，匹配到 SKU 时返回所属商品族。
 func (s *ProductService) ListProducts(ctx context.Context, req dto.ListProductsRequest) (*dto.ListProductsResponse, error) {
 	items, hasMore, err := s.products.ListProductFamilies(ctx, req.Cursor, req.PageSize, req.Keyword, req.Category, req.ContentQuality)
 	if err != nil {
 		return nil, err
 	}
-	response := &dto.ListProductsResponse{Items: items, HasMore: hasMore}
+	response := &dto.ListProductsResponse{Items: make([]dto.ProductSearchItem, len(items)), HasMore: hasMore}
+	for i, item := range items {
+		response.Items[i] = dto.ProductSearchItem{
+			ID:             item.ID,
+			Name:           item.Name,
+			Category:       item.Category,
+			ContentQuality: item.ContentQuality,
+		}
+	}
 	if hasMore {
 		response.NextCursor = strconv.FormatInt(items[len(items)-1].ID, 10)
 	}
 	return response, nil
 }
 
+// GetProductDetail 根据商品族 ID 查询商品的共享资料和全部 SKU。
 func (s *ProductService) GetProductDetail(ctx context.Context, id int64) (*dto.GetProductDetailResponse, error) {
 	family, err := s.products.GetFamilyByID(ctx, id)
 	if err != nil {
@@ -120,12 +135,22 @@ func (s *ProductService) GetProductDetail(ctx context.Context, id int64) (*dto.G
 	}
 
 	return &dto.GetProductDetailResponse{
-		ProductFamily: family,
-		Attributes:    toRawJSON(family.Attributes),
-		Variants:      toSKUResponses(skus),
+		ID:               family.ID,
+		Name:             family.Name,
+		Category:         family.Category,
+		ShortDescription: family.ShortDescription,
+		LongDescription:  family.LongDescription,
+		ImageURL:         family.ImageURL,
+		ContentQuality:   family.ContentQuality,
+		Version:          family.Version,
+		GmtCreate:        family.GmtCreate,
+		GmtModified:      family.GmtModified,
+		Attributes:       toRawJSON(family.Attributes),
+		Variants:         toSKUResponses(skus),
 	}, nil
 }
 
+// toSKUResponses 按原顺序将一组 SKU 转为接口返回的规格列表。
 func toSKUResponses(skus []*model.Product) []*dto.SKUResponse {
 	items := make([]*dto.SKUResponse, len(skus))
 	for i, sku := range skus {
@@ -134,14 +159,26 @@ func toSKUResponses(skus []*model.Product) []*dto.SKUResponse {
 	return items
 }
 
+// toSKUResponse 将单个 SKU 转为接口返回的规格详情。
 func toSKUResponse(sku *model.Product) *dto.SKUResponse {
 	return &dto.SKUResponse{
-		Product:      sku,
+		ID:           sku.ID,
+		FamilyID:     sku.FamilyID,
+		SKUCode:      sku.SkuCode,
+		Name:         sku.Name,
+		Unit:         sku.Unit,
+		UnitCost:     sku.UnitCost,
+		Price:        sku.Price,
+		ImageURL:     sku.ImageURL,
+		IsEnabled:    sku.IsEnabled,
+		GmtCreate:    sku.GmtCreate,
+		GmtModified:  sku.GmtModified,
 		Attributes:   toRawJSON(sku.Attributes),
 		OptionValues: toRawJSON(sku.OptionValues),
 	}
 }
 
+// toRawJSON 将数据库中的 JSON 字符串转为原始 JSON，避免在响应中被再次转义。
 func toRawJSON(value *string) json.RawMessage {
 	if value == nil {
 		return nil
@@ -149,6 +186,7 @@ func toRawJSON(value *string) json.RawMessage {
 	return json.RawMessage(*value)
 }
 
+// UpdateProduct 按预期版本更新商品族的共享资料，版本不一致时拒绝更新。
 func (s *ProductService) UpdateProduct(ctx context.Context, id int64, req dto.UpdateProductRequest) error {
 	changes := make(map[string]any, 7)
 	if req.Name != nil {

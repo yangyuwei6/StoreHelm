@@ -23,22 +23,26 @@ func NewSalesRepo(data *Data) repo.SalesRepo {
 	return &salesRepo{data: data}
 }
 
-func (r *salesRepo) shippedOrders(ctx context.Context, period repo.SalesPeriod) query.ISalesOrderDo {
+func (r *salesRepo) shippedOrders(ctx context.Context, filter repo.SalesFilter) query.ISalesOrderDo {
 	q := r.data.Query(ctx)
 	order := q.SalesOrder.As("o")
 	detail := q.SalesOrderDetail.As("d")
-	return order.WithContext(ctx).
+	orders := order.WithContext(ctx).
 		Join(detail, detail.OrderID.EqCol(order.ID)).
 		Where(
 			order.Status.Eq("shipped"),
-			order.ShippedAt.Gte(period.Start),
-			order.ShippedAt.Lt(period.End),
+			order.ShippedAt.Gte(filter.Start),
+			order.ShippedAt.Lt(filter.End),
 		)
+	if filter.WarehouseID != 0 {
+		orders = orders.Where(order.WarehouseID.Eq(filter.WarehouseID))
+	}
+	return orders
 }
 
-func (r *salesRepo) GetOverview(ctx context.Context, period repo.SalesPeriod) (*repo.SalesSummary, error) {
+func (r *salesRepo) GetOverview(ctx context.Context, filter repo.SalesFilter) (*repo.SalesSummary, error) {
 	var summary repo.SalesSummary
-	err := r.shippedOrders(ctx, period).
+	err := r.shippedOrders(ctx, filter).
 		Select(field.NewUnsafeFieldRaw(salesTotals)).
 		Scan(&summary)
 	if err != nil {
@@ -47,8 +51,8 @@ func (r *salesRepo) GetOverview(ctx context.Context, period repo.SalesPeriod) (*
 	return &summary, nil
 }
 
-func (r *salesRepo) GetTrend(ctx context.Context, period repo.SalesPeriod, familyID, productID *int64) ([]repo.SalesTrendItem, error) {
-	orders := r.shippedOrders(ctx, period)
+func (r *salesRepo) GetTrend(ctx context.Context, filter repo.SalesFilter, familyID, productID *int64) ([]repo.SalesTrendItem, error) {
+	orders := r.shippedOrders(ctx, filter)
 	detail := r.data.Query(ctx).SalesOrderDetail.As("d")
 	if familyID != nil {
 		orders = orders.Where(detail.FamilyID.Eq(*familyID))
@@ -67,7 +71,7 @@ func (r *salesRepo) GetTrend(ctx context.Context, period repo.SalesPeriod, famil
 	return items, err
 }
 
-func (r *salesRepo) ListProductSales(ctx context.Context, period repo.SalesPeriod, sortBy string, limit int) ([]repo.ProductSalesItem, bool, error) {
+func (r *salesRepo) ListProductSales(ctx context.Context, filter repo.SalesFilter, sortBy string, limit int) ([]repo.ProductSalesItem, bool, error) {
 	familyID := r.data.Query(ctx).SalesOrderDetail.As("d").FamilyID
 	sortField := field.NewField("", "revenue")
 	if sortBy == "units_sold" {
@@ -75,7 +79,7 @@ func (r *salesRepo) ListProductSales(ctx context.Context, period repo.SalesPerio
 	}
 	// 同一商品改名后仍按商品族汇总，展示任一成交名称。
 	var items []repo.ProductSalesItem
-	err := r.shippedOrders(ctx, period).
+	err := r.shippedOrders(ctx, filter).
 		Select(
 			familyID,
 			field.NewUnsafeFieldRaw("ANY_VALUE(d.product_name) AS name"),
@@ -94,10 +98,10 @@ func (r *salesRepo) ListProductSales(ctx context.Context, period repo.SalesPerio
 	return items, false, nil
 }
 
-func (r *salesRepo) GetSKUSales(ctx context.Context, period repo.SalesPeriod, productIDs []int64) ([]repo.SKUSalesItem, error) {
+func (r *salesRepo) GetSKUSales(ctx context.Context, filter repo.SalesFilter, productIDs []int64) ([]repo.SKUSalesItem, error) {
 	productID := r.data.Query(ctx).SalesOrderDetail.As("d").ProductID
 	var items []repo.SKUSalesItem
-	err := r.shippedOrders(ctx, period).
+	err := r.shippedOrders(ctx, filter).
 		Where(productID.In(productIDs...)).
 		Select(productID, field.NewUnsafeFieldRaw(salesAmounts)).
 		Group(productID).

@@ -35,11 +35,8 @@ class ProductMiddleware(AgentMiddleware):
             return result
 
         key = str(request.tool_call["args"].get("id"))
-        version = None
-        if result.status == "success" and isinstance(result.artifact, dict):
-            data = result.artifact.get("structured_content")
-            if isinstance(data, dict) and str(data.get("id")) == key:
-                value = data.get("version")
-                if type(value) is int and value > 0:
-                    version = value
+        data = result.artifact.get("structured_content") if isinstance(result.artifact, dict) else None
+        version = data.get("version") if isinstance(data, dict) and str(data.get("id")) == key else None
+        if result.status != "success" or type(version) is not int or version <= 0:
+            version = None
         return Command(update={"messages": [result], "product_versions": {key: version}})

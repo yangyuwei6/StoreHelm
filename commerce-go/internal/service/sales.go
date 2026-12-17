@@ -18,13 +18,14 @@ type SalesService struct {
 	sales repo.SalesRepo
 }
 
+// NewSalesService 创建销售服务，按已出库订单统计销售数据。
 func NewSalesService(sales repo.SalesRepo) *SalesService {
 	return &SalesService{sales: sales}
 }
 
-// 请求包含结束日，数据库查询截止到次日零点。
-func salesPeriod(req dto.SalesPeriodRequest) (repo.SalesPeriod, dto.SalesPeriodResponse) {
-	return repo.SalesPeriod{
+// salesFilter 生成销售查询条件和响应日期范围，查询时将结束日的次日零点作为截止时间。
+func salesFilter(req dto.SalesPeriodRequest) (repo.SalesFilter, dto.SalesPeriodResponse) {
+	return repo.SalesFilter{
 			Start: req.StartDate,
 			End:   req.EndDate.AddDate(0, 0, 1),
 		}, dto.SalesPeriodResponse{
@@ -33,10 +34,11 @@ func salesPeriod(req dto.SalesPeriodRequest) (repo.SalesPeriod, dto.SalesPeriodR
 		}
 }
 
+// GetOverview 汇总指定期间的全店销售额、订单数、销量和平均订单金额。
 func (s *SalesService) GetOverview(ctx context.Context, req dto.SalesPeriodRequest) (*dto.GetSalesOverviewResponse, error) {
-	period, periodResp := salesPeriod(req)
+	filter, periodResp := salesFilter(req)
 
-	row, err := s.sales.GetOverview(ctx, period)
+	row, err := s.sales.GetOverview(ctx, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -56,13 +58,14 @@ func (s *SalesService) GetOverview(ctx context.Context, req dto.SalesPeriodReque
 	return result, nil
 }
 
+// GetTrend 按天统计全店、商品族或单个 SKU 的销售趋势，没有出库记录的日期补零。
 func (s *SalesService) GetTrend(ctx context.Context, req dto.GetSalesTrendRequest) (*dto.GetSalesTrendResponse, error) {
-	period, periodResp := salesPeriod(req.SalesPeriodRequest)
-	if period.End.After(period.Start.AddDate(0, 0, maxSalesTrendDays)) {
+	filter, periodResp := salesFilter(req.SalesPeriodRequest)
+	if filter.End.After(filter.Start.AddDate(0, 0, maxSalesTrendDays)) {
 		return nil, fmt.Errorf("%w: trend period cannot exceed %d days", apierrors.ErrInvalidSalesInput, maxSalesTrendDays)
 	}
 
-	rows, err := s.sales.GetTrend(ctx, period, req.FamilyID, req.ProductID)
+	rows, err := s.sales.GetTrend(ctx, filter, req.FamilyID, req.ProductID)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +76,7 @@ func (s *SalesService) GetTrend(ctx context.Context, req dto.GetSalesTrendReques
 	}
 
 	result := &dto.GetSalesTrendResponse{Period: periodResp}
-	for day := period.Start; day.Before(period.End); day = day.AddDate(0, 0, 1) {
+	for day := filter.Start; day.Before(filter.End); day = day.AddDate(0, 0, 1) {
 		date := day.Format(time.DateOnly)
 		row := salesByDate[date]
 		result.Items = append(result.Items, dto.SalesTrendItem{
@@ -87,10 +90,11 @@ func (s *SalesService) GetTrend(ctx context.Context, req dto.GetSalesTrendReques
 	return result, nil
 }
 
+// ListProductSales 按商品族汇总销售数据，返回按销售额或销量降序排列的商品榜单。
 func (s *SalesService) ListProductSales(ctx context.Context, req dto.ListProductSalesRequest) (*dto.ListProductSalesResponse, error) {
-	period, periodResp := salesPeriod(req.SalesPeriodRequest)
+	filter, periodResp := salesFilter(req.SalesPeriodRequest)
 
-	rows, hasMore, err := s.sales.ListProductSales(ctx, period, req.SortBy, req.Limit)
+	rows, hasMore, err := s.sales.ListProductSales(ctx, filter, req.SortBy, req.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -112,10 +116,11 @@ func (s *SalesService) ListProductSales(ctx context.Context, req dto.ListProduct
 	}, nil
 }
 
+// GetSKUSales 批量统计指定 SKU 的销售额和销量，按请求顺序去重返回。
 func (s *SalesService) GetSKUSales(ctx context.Context, req dto.GetSKUSalesRequest) (*dto.GetSKUSalesResponse, error) {
-	period, periodResp := salesPeriod(req.SalesPeriodRequest)
+	filter, periodResp := salesFilter(req.SalesPeriodRequest)
 
-	rows, err := s.sales.GetSKUSales(ctx, period, req.ProductIDs)
+	rows, err := s.sales.GetSKUSales(ctx, filter, req.ProductIDs)
 	if err != nil {
 		return nil, err
 	}

@@ -72,8 +72,7 @@ async def update_product_content(
         raise ValueError("至少提供一个要修改的商品字段")
 
     api: GoBackendClient = ctx.request_context.lifespan_context
-    updated = await api.update_product_content(id, body, expected_version)
-    return {"id": id, "updated": updated}
+    return await api.update_product_content(id, body, expected_version)
 
 
 def register_product_tools(mcp: FastMCP) -> None:

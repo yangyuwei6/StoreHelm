@@ -10,21 +10,24 @@ import (
 )
 
 func writeAPIError(c *gin.Context, err error) {
-	if errors.Is(err, apierrors.ErrProductVersionConflict) {
-		c.JSON(http.StatusConflict, gin.H{"error": apierrors.ErrProductVersionConflict.Error()})
+	var status int
+	switch {
+	case errors.Is(err, apierrors.ErrInvalidProductInput),
+		errors.Is(err, apierrors.ErrInvalidSalesInput),
+		errors.Is(err, apierrors.ErrInvalidInventoryInput):
+		status = http.StatusBadRequest
+	case errors.Is(err, apierrors.ErrProductNotFound),
+		errors.Is(err, apierrors.ErrInventoryNotFound):
+		status = http.StatusNotFound
+	case errors.Is(err, apierrors.ErrProductVersionConflict),
+		errors.Is(err, apierrors.ErrProductSKUConflict),
+		errors.Is(err, apierrors.ErrInventoryConflict),
+		errors.Is(err, apierrors.ErrNoActiveWarehouse),
+		errors.Is(err, apierrors.ErrMultipleActiveWarehouses):
+		status = http.StatusConflict
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 		return
 	}
-	if errors.Is(err, apierrors.ErrInvalidProductInput) || errors.Is(err, apierrors.ErrInvalidSalesInput) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-	if errors.Is(err, apierrors.ErrProductNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": apierrors.ErrProductNotFound.Error()})
-		return
-	}
-	if errors.Is(err, apierrors.ErrProductSKUConflict) {
-		c.JSON(http.StatusConflict, gin.H{"error": apierrors.ErrProductSKUConflict.Error()})
-		return
-	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+	c.JSON(status, gin.H{"error": err.Error()})
 }

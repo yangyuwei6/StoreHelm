@@ -16,49 +16,64 @@ import (
 )
 
 var (
-	Q                = new(Query)
-	Product          *product
-	ProductFamily    *productFamily
-	SalesOrder       *salesOrder
-	SalesOrderDetail *salesOrderDetail
+	Q                 = new(Query)
+	Inventory         *inventory
+	InventoryMovement *inventoryMovement
+	Product           *product
+	ProductFamily     *productFamily
+	SalesOrder        *salesOrder
+	SalesOrderDetail  *salesOrderDetail
+	Warehouse         *warehouse
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	*Q = *Use(db, opts...)
+	Inventory = &Q.Inventory
+	InventoryMovement = &Q.InventoryMovement
 	Product = &Q.Product
 	ProductFamily = &Q.ProductFamily
 	SalesOrder = &Q.SalesOrder
 	SalesOrderDetail = &Q.SalesOrderDetail
+	Warehouse = &Q.Warehouse
 }
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
-		db:               db,
-		Product:          newProduct(db, opts...),
-		ProductFamily:    newProductFamily(db, opts...),
-		SalesOrder:       newSalesOrder(db, opts...),
-		SalesOrderDetail: newSalesOrderDetail(db, opts...),
+		db:                db,
+		Inventory:         newInventory(db, opts...),
+		InventoryMovement: newInventoryMovement(db, opts...),
+		Product:           newProduct(db, opts...),
+		ProductFamily:     newProductFamily(db, opts...),
+		SalesOrder:        newSalesOrder(db, opts...),
+		SalesOrderDetail:  newSalesOrderDetail(db, opts...),
+		Warehouse:         newWarehouse(db, opts...),
 	}
 }
 
 type Query struct {
 	db *gorm.DB
 
-	Product          product
-	ProductFamily    productFamily
-	SalesOrder       salesOrder
-	SalesOrderDetail salesOrderDetail
+	Inventory         inventory
+	InventoryMovement inventoryMovement
+	Product           product
+	ProductFamily     productFamily
+	SalesOrder        salesOrder
+	SalesOrderDetail  salesOrderDetail
+	Warehouse         warehouse
 }
 
 func (q *Query) Available() bool { return q.db != nil }
 
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
-		db:               db,
-		Product:          q.Product.clone(db),
-		ProductFamily:    q.ProductFamily.clone(db),
-		SalesOrder:       q.SalesOrder.clone(db),
-		SalesOrderDetail: q.SalesOrderDetail.clone(db),
+		db:                db,
+		Inventory:         q.Inventory.clone(db),
+		InventoryMovement: q.InventoryMovement.clone(db),
+		Product:           q.Product.clone(db),
+		ProductFamily:     q.ProductFamily.clone(db),
+		SalesOrder:        q.SalesOrder.clone(db),
+		SalesOrderDetail:  q.SalesOrderDetail.clone(db),
+		Warehouse:         q.Warehouse.clone(db),
 	}
 }
 
@@ -72,27 +87,36 @@ func (q *Query) WriteDB() *Query {
 
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
-		db:               db,
-		Product:          q.Product.replaceDB(db),
-		ProductFamily:    q.ProductFamily.replaceDB(db),
-		SalesOrder:       q.SalesOrder.replaceDB(db),
-		SalesOrderDetail: q.SalesOrderDetail.replaceDB(db),
+		db:                db,
+		Inventory:         q.Inventory.replaceDB(db),
+		InventoryMovement: q.InventoryMovement.replaceDB(db),
+		Product:           q.Product.replaceDB(db),
+		ProductFamily:     q.ProductFamily.replaceDB(db),
+		SalesOrder:        q.SalesOrder.replaceDB(db),
+		SalesOrderDetail:  q.SalesOrderDetail.replaceDB(db),
+		Warehouse:         q.Warehouse.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	Product          IProductDo
-	ProductFamily    IProductFamilyDo
-	SalesOrder       ISalesOrderDo
-	SalesOrderDetail ISalesOrderDetailDo
+	Inventory         IInventoryDo
+	InventoryMovement IInventoryMovementDo
+	Product           IProductDo
+	ProductFamily     IProductFamilyDo
+	SalesOrder        ISalesOrderDo
+	SalesOrderDetail  ISalesOrderDetailDo
+	Warehouse         IWarehouseDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		Product:          q.Product.WithContext(ctx),
-		ProductFamily:    q.ProductFamily.WithContext(ctx),
-		SalesOrder:       q.SalesOrder.WithContext(ctx),
-		SalesOrderDetail: q.SalesOrderDetail.WithContext(ctx),
+		Inventory:         q.Inventory.WithContext(ctx),
+		InventoryMovement: q.InventoryMovement.WithContext(ctx),
+		Product:           q.Product.WithContext(ctx),
+		ProductFamily:     q.ProductFamily.WithContext(ctx),
+		SalesOrder:        q.SalesOrder.WithContext(ctx),
+		SalesOrderDetail:  q.SalesOrderDetail.WithContext(ctx),
+		Warehouse:         q.Warehouse.WithContext(ctx),
 	}
 }
 

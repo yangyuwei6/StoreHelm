@@ -19,8 +19,8 @@
 1. `api/chat.py` 通过 `sessions/service.py` 预留会话并返回 SSE。`persistence/repositories/sessions.py` 中的 `SessionRepository.lock` 使用 PostgreSQL 锁防止同一会话并发执行。
 2. `agent/runtime.py` 把会话 ID 作为 LangGraph 的 thread_id 传入。模型根据提示词和 `skills/product/SKILL.md` 选择工具。Skill 可以描述如何挑选候选商品，不能保证模型一定遵循流程。
 3. [商品中间件](../src/storehelm/modules/product/middleware.py) 将成功查询且 ID 匹配的商品版本号写入 `product_versions`，同一会话跨轮保留最近读取的 200 件商品。重查前撤销对应商品的旧版本记录，查询失败或同批版本不一致时需要重新读取。
-4. [提案工具](../src/storehelm/modules/product/tools.py) 取出商品 7 的版本号。[提案服务](../src/storehelm/modules/product/proposals.py) 在创建或修订前直接调用 MCP 核对商品 ID 和版本，查询结果不追加到模型消息。核对失败则清除该版本记录，保留原提案。核对通过后用本次查询的详情生成审批预览，用会话 ID 与调用 ID 生成提案 ID，保存已核对的版本号作为 expected_version。变更内容仅包含涉及的字段，旧值是 `{"name":"A"}`，新值是 `{"name":"B"}`。
-5. `persistence/repositories/changes.py` 保存提案。替换操作在同一事务内检查原提案是否仍待审批。SSE 的 done 和重新打开会话都通过 `sessions/service.py` 组装消息与卡片。
+4. [提案工具](../src/storehelm/modules/product/tools.py) 取出商品 7 的版本号。[提案服务](../src/storehelm/modules/product/proposals.py) 在创建或修订前直接调用 MCP 核对商品 ID 和版本，查询结果不追加到模型消息。核对失败则清除该版本记录，保留原提案。核对通过后用本次查询的详情生成审批预览，用会话 ID 与调用 ID 生成提案 ID，保存已核对的版本号作为 expected_version。只保存实际发生变化的字段，全部相同时不创建提案。本例中，旧值是 `{"name":"A"}`，新值是 `{"name":"B"}`。
+5. `persistence/repositories/changes.py` 保存提案。同一会话和调用 ID 重复保存相同内容时返回已有提案的当前状态，内容冲突时拒绝保存。替换操作在同一事务内检查原提案是否仍待审批。SSE 的 done 和重新打开会话都通过 `sessions/service.py` 组装消息与卡片。
 
 ## 第三步，用户点击批准
 

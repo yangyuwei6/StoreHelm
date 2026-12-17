@@ -17,6 +17,11 @@ class SnapshotError(ValueError):
     """当前快照无法作为提案依据，需要重新读取。"""
 
 
+def same_json(left: object, right: object) -> bool:
+    # Python 会把 True 和 1 判为相等，商品属性需要区分 JSON 布尔值和数字。
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
 def merge_attributes(original: Values, patch: Values) -> Values:
     """按 MySQL JSON_MERGE_PATCH 的语义生成审批预览，不修改原始属性。"""
     result = original.copy()
@@ -40,7 +45,7 @@ def attribute_patch(before: Values, after: Values) -> Values:
             nested = attribute_patch(previous if isinstance(previous, dict) else {}, value)
             if nested or not isinstance(previous, dict):
                 patch[key] = nested
-        elif key not in before or json.dumps(previous, sort_keys=True) != json.dumps(value, sort_keys=True):
+        elif key not in before or not same_json(previous, value):
             if value is None:
                 raise ValueError("JSON Merge Patch 无法写入字面量 null")
             patch[key] = value
@@ -48,9 +53,9 @@ def attribute_patch(before: Values, after: Values) -> Values:
 
 
 class ProductProposalService:
-    def __init__(self, proposals: ChangeRepository, detail_tool: BaseTool, update_tool: BaseTool):
-        self._proposals = proposals
-        self._detail_tool = detail_tool
+    def __init__(self, store: ChangeRepository, lookup_tool: BaseTool, update_tool: BaseTool):
+        self._store = store
+        self._lookup_tool = lookup_tool
         self._update_tool = update_tool
 
     async def create(
@@ -62,11 +67,11 @@ class ProductProposalService:
         changes: ProductContentChanges,
         replaces: UUID | None = None,
         note: str | None = None,
-    ) -> UUID:
+    ) -> Change:
         patch = changes.model_dump(exclude_unset=True)
         # 只有版本一致，才能用本次查询的详情生成审批预览。
         try:
-            detail = await call_tool(self._detail_tool, id=product_id)
+            detail = await call_tool(self._lookup_tool, id=product_id)
         except Exception as exc:
             logger.exception("Failed to verify product %s before staging", product_id)
             raise SnapshotError("无法核实商品版本，未创建提案。请重新查询商品详情。") from exc
@@ -79,15 +84,15 @@ class ProductProposalService:
         if detail["version"] != version:
             raise SnapshotError("商品资料已变化，未创建提案。请调用 get_product_detail 重新评估修改方案。")
 
-        if "attributes" in patch:
+        attributes = patch.pop("attributes", None)
+        patch = {key: value for key, value in patch.items() if detail[key] != value}
+        if attributes:
             original = detail["attributes"] or {}
-            preview = merge_attributes(original, patch["attributes"])
-            if json.dumps(original, sort_keys=True) == json.dumps(preview, sort_keys=True):
-                del patch["attributes"]
-            else:
-                patch["attributes"] = preview
+            merged = merge_attributes(original, attributes)
+            if not same_json(original, merged):
+                patch["attributes"] = merged
         if not patch:
-            raise ValueError("商品属性没有变化，未创建提案。")
+            raise ValueError("商品资料没有变化，未创建提案。")
 
         proposal = Change(
             note=note,
@@ -100,8 +105,7 @@ class ProductProposalService:
             before_values={field: detail[field] for field in patch},
             after_values=patch,
         )
-        await self._proposals.save(proposal, replaces)
-        return proposal.change_id
+        return await self._store.save(proposal, replaces)
 
     async def apply(self, change: Change) -> ExecutionResult:
         if change.expected_version is None:
@@ -111,14 +115,12 @@ class ProductProposalService:
             patch = ProductContentChanges.model_validate(change.after_values)
             if patch.model_fields_set != change.before_values.keys():
                 raise ValueError("Incomplete snapshot")
-            changes = change.after_values.copy()
+            changes = patch.model_dump(exclude_unset=True)
             if "attributes" in changes:
                 before = change.before_values["attributes"] or {}
-                diff = attribute_patch(before, changes["attributes"])
+                diff = attribute_patch(before, changes.pop("attributes"))
                 if diff:
                     changes["attributes"] = diff
-                else:
-                    del changes["attributes"]
             if not changes:
                 return ExecutionResult("failed", "商品属性没有变化，本次未写入。")
         except (TypeError, ValueError):
@@ -139,5 +141,5 @@ class ProductProposalService:
             logger.exception("Proposal %s write unconfirmed", change.change_id)
             return ExecutionResult("unknown", "写入结果待核实，请查询最新商品资料。")
         if not updated:
-            return ExecutionResult("failed", "商品已变化或不存在，请重新读取商品并提议。")
+            return ExecutionResult("failed", result.get("reason") or "商品已变化或不存在，请重新读取商品并提议。")
         return ExecutionResult("applied")

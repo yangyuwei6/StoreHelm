@@ -2,16 +2,10 @@ package dto
 
 import (
 	"encoding/json"
-
-	"storehelm/internal/data/model"
-	"storehelm/internal/repo"
+	"time"
 )
 
-type ProductIDRequest struct {
-	ID int64 `uri:"id" binding:"gt=0"`
-}
-
-type SKUIDRequest struct {
+type IDRequest struct {
 	ID int64 `uri:"id" binding:"gt=0"`
 }
 
@@ -49,20 +43,46 @@ type ListProductsRequest struct {
 	ContentQuality string `form:"content_quality" binding:"omitempty,oneof=good needs_work poor"`
 }
 
+type ProductSearchItem struct {
+	ID             int64   `json:"id"`
+	Name           string  `json:"name"`
+	Category       string  `json:"category"`
+	ContentQuality *string `json:"content_quality"`
+}
+
 type ListProductsResponse struct {
-	Items      []repo.ProductSearchItem `json:"items"`
-	NextCursor string                   `json:"next_cursor"`
-	HasMore    bool                     `json:"has_more"`
+	Items      []ProductSearchItem `json:"items"`
+	NextCursor string              `json:"next_cursor"`
+	HasMore    bool                `json:"has_more"`
 }
 
 type GetProductDetailResponse struct {
-	*model.ProductFamily
-	Attributes json.RawMessage `json:"attributes"`
-	Variants   []*SKUResponse  `json:"variants"`
+	ID               int64           `json:"id"`
+	Name             string          `json:"name"`
+	Category         string          `json:"category"`
+	ShortDescription *string         `json:"short_description"`
+	LongDescription  *string         `json:"long_description"`
+	ImageURL         *string         `json:"image_url"`
+	ContentQuality   *string         `json:"content_quality"`
+	Version          int64           `json:"version"`
+	GmtCreate        time.Time       `json:"gmt_create"`
+	GmtModified      time.Time       `json:"gmt_modified"`
+	Attributes       json.RawMessage `json:"attributes"`
+	Variants         []*SKUResponse  `json:"variants"`
 }
 
 type SKUResponse struct {
-	*model.Product
+	ID           int64           `json:"id"`
+	FamilyID     int64           `json:"family_id"`
+	SKUCode      string          `json:"sku_code"`
+	Name         string          `json:"name"`
+	Unit         string          `json:"unit"`
+	UnitCost     float64         `json:"unit_cost"`
+	Price        *float64        `json:"price"`
+	ImageURL     *string         `json:"image_url"`
+	IsEnabled    int32           `json:"is_enabled"`
+	GmtCreate    time.Time       `json:"gmt_create"`
+	GmtModified  time.Time       `json:"gmt_modified"`
 	Attributes   json.RawMessage `json:"attributes"`
 	OptionValues json.RawMessage `json:"option_values"`
 }

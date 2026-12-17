@@ -20,8 +20,6 @@ class Settings:
 def load_settings() -> Settings:
     load_dotenv((Path.cwd() if RESOURCE_ROOT == PACKAGE_DIR else RESOURCE_ROOT) / ".env")
     model = os.getenv("AGENT_MODEL", "deepseek:deepseek-v4-flash")
-    if model.startswith("deepseek:") and (api_key := os.getenv("deepseek_API_key")):
-        os.environ.setdefault("DEEPSEEK_API_KEY", api_key)
 
     postgres_dsn = os.getenv("POSTGRES_DSN")
     if not postgres_dsn:

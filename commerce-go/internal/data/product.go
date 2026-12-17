@@ -12,11 +12,6 @@ import (
 	"storehelm/internal/repo"
 )
 
-const (
-	defaultPageSize = 20
-	maxPageSize     = 100
-)
-
 type productRepo struct {
 	data *Data
 }
@@ -40,6 +35,11 @@ func (r *productRepo) CreateSKU(ctx context.Context, sku *model.Product) (*model
 	return r.GetSKUByID(ctx, sku.ID)
 }
 
+func (r *productRepo) GetSKUsByIDs(ctx context.Context, ids []int64) ([]*model.Product, error) {
+	product := r.data.Query(ctx).Product
+	return product.WithContext(ctx).Where(product.ID.In(ids...)).Find()
+}
+
 // GetSKUByID 根据 ID 查询 SKU。
 func (r *productRepo) GetSKUByID(ctx context.Context, id int64) (*model.Product, error) {
 	products := r.data.Query(ctx).Product
@@ -52,11 +52,6 @@ func (r *productRepo) GetSKUByID(ctx context.Context, id int64) (*model.Product,
 
 // ListSKUs 按 ID 升序查询游标之后的 SKU。
 func (r *productRepo) ListSKUs(ctx context.Context, cursor int64, limit int) ([]*model.Product, bool, error) {
-	if limit <= 0 {
-		limit = defaultPageSize
-	}
-	limit = min(limit, maxPageSize)
-
 	product := r.data.Query(ctx).Product
 	items, err := product.WithContext(ctx).
 		Where(product.ID.Gt(cursor)).
@@ -77,16 +72,18 @@ func (r *productRepo) ListSKUs(ctx context.Context, cursor int64, limit int) ([]
 // UpdateSKU 按 ID 保存请求提供的 SKU 字段。
 func (r *productRepo) UpdateSKU(ctx context.Context, id int64, changes map[string]any) error {
 	p := r.data.Query(ctx).Product
-	_, err := p.WithContext(ctx).Where(p.ID.Eq(id)).Updates(changes)
+	result, err := p.WithContext(ctx).Where(p.ID.Eq(id)).Updates(changes)
+	if err != nil {
+		return err
+	}
+	// MySQL 写入原值也可能返回零行，此时才检查 SKU 是否存在。
+	if result.RowsAffected == 0 {
+		_, err = r.GetSKUByID(ctx, id)
+	}
 	return err
 }
 
 func (r *productRepo) ListProductFamilies(ctx context.Context, cursor int64, limit int, keyword, category, contentQuality string) ([]repo.ProductSearchItem, bool, error) {
-	if limit <= 0 {
-		limit = defaultPageSize
-	}
-	limit = min(limit, maxPageSize)
-
 	family := r.data.Query(ctx).ProductFamily
 	catalog := family.WithContext(ctx).Select(family.ID, family.Name, family.Category, family.ContentQuality).
 		Where(family.ID.Gt(cursor))

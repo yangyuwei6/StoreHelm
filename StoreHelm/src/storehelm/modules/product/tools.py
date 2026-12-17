@@ -34,7 +34,7 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
                 status="error",
             )
         try:
-            change_id = await service.create(
+            change = await service.create(
                 UUID(runtime.config["configurable"]["thread_id"]),
                 runtime.tool_call_id,
                 id,
@@ -48,6 +48,11 @@ def build_proposal_tool(service: ProductProposalService) -> BaseTool:
             return Command(update={"messages": [error], "product_versions": {str(id): None}})
         except ValueError as exc:
             return ToolMessage(content=str(exc), tool_call_id=runtime.tool_call_id, status="error")
-        return {"change_id": str(change_id), "product_id": id, "message": "已生成修改提案，请查看审批卡片。"}
+        return {
+            "change_id": str(change.change_id),
+            "product_id": id,
+            "status": change.status,
+            "message": change.result or ("请查看审批卡片。" if change.status == "pending" else change.status),
+        }
 
     return propose_product_update

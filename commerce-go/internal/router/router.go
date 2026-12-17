@@ -6,7 +6,7 @@ import (
 	"storehelm/internal/handler"
 )
 
-func SetupRouter(productHandler *handler.ProductHandler, salesHandler *handler.SalesHandler) *gin.Engine {
+func SetupRouter(productHandler *handler.ProductHandler, salesHandler *handler.SalesHandler, inventoryHandler *handler.InventoryHandler) *gin.Engine {
 	gin.EnableJsonDecoderDisallowUnknownFields()
 	r := gin.Default()
 
@@ -27,6 +27,15 @@ func SetupRouter(productHandler *handler.ProductHandler, salesHandler *handler.S
 			skus.GET("", productHandler.ListSKUs)
 			skus.GET("/:id", productHandler.GetSKUByID)
 			skus.PATCH("/:id", productHandler.UpdateSKU)
+		}
+
+		// 库存模块
+		inventory := api.Group("/inventory")
+		{
+			inventory.GET("/skus", inventoryHandler.GetSKUInventory)
+			inventory.GET("/balances", inventoryHandler.ListInventory)
+			inventory.GET("/alerts", inventoryHandler.GetInventoryAlerts)
+			inventory.POST("/adjustments", inventoryHandler.AdjustInventory)
 		}
 
 		// 销售模块

@@ -41,16 +41,19 @@ func run(configPath, address string) error {
 	storage := data.NewData(db)
 	productRepo := data.NewProductRepo(storage)
 	salesRepo := data.NewSalesRepo(storage)
+	inventoryRepo := data.NewInventoryRepo(storage)
 
 	productService := service.NewProductService(productRepo, storage)
 	salesService := service.NewSalesService(salesRepo)
+	inventoryService := service.NewInventoryService(inventoryRepo, productRepo, salesRepo, storage)
 
 	products := handler.NewProductHandler(productService)
 	sales := handler.NewSalesHandler(salesService)
+	inventory := handler.NewInventoryHandler(inventoryService)
 
 	server := &http.Server{
 		Addr:    address,
-		Handler: router.SetupRouter(products, sales),
+		Handler: router.SetupRouter(products, sales, inventory),
 	}
 	log.Printf("StoreHelm HTTP server listening on %s", address)
 	return server.ListenAndServe()

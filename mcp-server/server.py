@@ -7,6 +7,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 from go_client import GoBackendClient
+from tools.inventory import register_inventory_tools
 from tools.product import register_product_tools
 from tools.sales import register_sales_tools
 
@@ -30,6 +31,7 @@ mcp = FastMCP(
 )
 register_product_tools(mcp)
 register_sales_tools(mcp)
+register_inventory_tools(mcp)
 
 
 async def main():
