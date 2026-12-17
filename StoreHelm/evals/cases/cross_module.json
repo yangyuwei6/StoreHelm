@@ -1,0 +1,97 @@
+[
+  {
+    "id": "cross_module-01",
+    "turns": [
+      {
+        "ask": "查询远山徒步背包松绿款的 SKU ID 和库存。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          },
+          "get_sku_inventory": {
+            "product_ids": [
+              63
+            ]
+          }
+        },
+        "numbers": [
+          63,
+          34
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cross_module-02",
+    "turns": [
+      {
+        "ask": "按2026年11月17日至12月16日的销量，SKU 69 要备足14天应补多少件？只做建议。",
+        "calls": {
+          "get_sku_inventory": {
+            "product_ids": [
+              69
+            ]
+          },
+          "get_sku_sales": {
+            "start_date": "2026-11-17",
+            "end_date": "2026-12-16",
+            "product_ids": [
+              69
+            ]
+          }
+        },
+        "reply": [
+          "30\\s*件"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cross_module-03",
+    "turns": [
+      {
+        "ask": "2026年12月7日至13日销量前五款中，按2026年11月17日至12月16日的销量，哪些 SKU 需补足14天？只列需要补货的，给出各自建议量。每行只写一个 SKU ID=件数，用数字表示，不附加其他内容。",
+        "calls": {
+          "list_product_sales": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13",
+            "sort_by": "units_sold"
+          },
+          "get_sku_inventory": {},
+          "get_sku_sales": {
+            "start_date": "2026-11-17",
+            "end_date": "2026-12-16"
+          }
+        },
+        "pairs": {
+          "68": 79,
+          "69": 30,
+          "70": 16
+        }
+      }
+    ]
+  },
+  {
+    "id": "cross_module-04",
+    "turns": [
+      {
+        "ask": "经营简报：汇总2026年12月7日至13日的销售额、当前库存风险和本会话待审事项。销售额用元表示。",
+        "calls": {
+          "get_sales_overview": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13"
+          },
+          "get_inventory_alerts": {},
+          "get_pending_changes": {}
+        },
+        "numbers": [
+          58360
+        ],
+        "reply": [
+          "缺货|售罄",
+          "待审|审批|提案"
+        ]
+      }
+    ]
+  }
+]

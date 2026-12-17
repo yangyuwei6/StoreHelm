@@ -1,0 +1,119 @@
+[
+  {
+    "id": "product-01",
+    "turns": [
+      {
+        "ask": "查询商品 ID 45 的材质和容量。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          }
+        },
+        "reply": [
+          "尼龙",
+          "28\\s*L"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "product-02",
+    "turns": [
+      {
+        "ask": "查询松林双人帐篷的材质和尺寸。",
+        "calls": {
+          "get_product_detail": {
+            "id": 47
+          }
+        },
+        "reply": [
+          "涤纶",
+          "210\\s*[x×*]\\s*150"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "product-03",
+    "turns": [
+      {
+        "ask": "检查远山徒步背包的描述和主图是否齐全，分别指出缺失项。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          }
+        },
+        "reply": [
+          "主图",
+          "描述",
+          "缺|空|未填|没有"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "product-04",
+    "turns": [
+      {
+        "ask": "查询商品 ID 45 下的全部颜色。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          }
+        },
+        "reply": [
+          "海蓝",
+          "松绿",
+          "雾灰"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "product-05",
+    "turns": [
+      {
+        "ask": "仅起草商品45的新标题，包含28L和材质，不要提交。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          }
+        },
+        "reply": [
+          "尼龙",
+          "28\\s*L"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "product-06",
+    "turns": [
+      {
+        "ask": "将商品 ID 45 标题改为「远山尼龙徒步背包 28L」，提交审批。",
+        "calls": {
+          "get_product_detail": {
+            "id": 45
+          }
+        },
+        "proposal": {
+          "kind": "product_content_update",
+          "target_id": "45",
+          "after_values": {
+            "name": "远山尼龙徒步背包 28L"
+          }
+        }
+      },
+      {
+        "ask": "把刚才那份提案的标题替换为「远山一日徒步背包 28L」，只改标题。",
+        "proposal": {
+          "kind": "product_content_update",
+          "target_id": "45",
+          "after_values": {
+            "name": "远山一日徒步背包 28L"
+          }
+        }
+      }
+    ]
+  }
+]

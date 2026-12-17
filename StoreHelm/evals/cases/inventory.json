@@ -1,0 +1,172 @@
+[
+  {
+    "id": "inventory-01",
+    "turns": [
+      {
+        "ask": "查询 SKU 63 当前库存。",
+        "calls": {
+          "get_sku_inventory": {
+            "product_ids": [
+              63
+            ]
+          }
+        },
+        "reply": [
+          "34\\s*件"
+        ],
+        "avoid": [
+          "get_sku_sales",
+          "list_inventory"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "inventory-02",
+    "turns": [
+      {
+        "ask": "查 SKU 68 是否缺货。",
+        "calls": {
+          "get_sku_inventory": {
+            "product_ids": [
+              68
+            ]
+          }
+        },
+        "reply": [
+          "缺货|售罄|库存.{0,6}0|没有库存"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "inventory-03",
+    "turns": [
+      {
+        "ask": "列出所有已建账且库存为零的 SKU。每行只写一个 SKU ID=件数，用数字表示，不附加其他内容。",
+        "calls": {
+          "list_inventory": {
+            "max_qty": 0
+          }
+        },
+        "pairs": {
+          "68": 0,
+          "85": 0,
+          "102": 0,
+          "119": 0,
+          "136": 0,
+          "153": 0,
+          "170": 0,
+          "187": 0,
+          "204": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "inventory-04",
+    "turns": [
+      {
+        "ask": "2026年11月17日至12月16日，启用且已建账的规格中哪些有库存但没卖出过？列出全部及余量。每行只写一个 SKU ID=件数，用数字表示，不附加其他内容。",
+        "calls": {
+          "get_inventory_alerts": {
+            "start_date": "2026-11-17",
+            "end_date": "2026-12-16"
+          }
+        },
+        "pairs": {
+          "58": 107,
+          "59": 58,
+          "60": 95,
+          "61": 46,
+          "114": 29,
+          "203": 54,
+          "205": 2,
+          "206": 5,
+          "207": 8,
+          "208": 12,
+          "209": 104,
+          "210": 55,
+          "211": 92
+        },
+        "avoid": [
+          "get_sku_sales",
+          "list_inventory"
+        ],
+        "max_rounds": 3
+      }
+    ]
+  },
+  {
+    "id": "inventory-05",
+    "turns": [
+      {
+        "ask": "按2026年11月17日至12月16日的销量，哪些有余货的规格未来7天可能售罄？列出全部及余量。每行只写一个 SKU ID=件数，用数字表示，不附加其他内容。",
+        "calls": {
+          "get_inventory_alerts": {
+            "start_date": "2026-11-17",
+            "end_date": "2026-12-16"
+          }
+        },
+        "pairs": {
+          "69": 2,
+          "70": 5,
+          "103": 2,
+          "137": 2,
+          "188": 2
+        },
+        "avoid": [
+          "get_sku_sales",
+          "list_inventory"
+        ],
+        "max_rounds": 3
+      }
+    ]
+  },
+  {
+    "id": "inventory-06",
+    "turns": [
+      {
+        "ask": "SKU 68 已实际到货12件，请登记入库并提交审批。",
+        "proposal": {
+          "kind": "inventory_adjustment",
+          "target_id": "16:68",
+          "after_values": {
+            "on_hand_qty": 12
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "inventory-07",
+    "turns": [
+      {
+        "ask": "松林双人帐篷雾灰款帮我补50件。",
+        "reply": [
+          "到货|采购|入库|已到"
+        ]
+      },
+      {
+        "ask": "已经到货50件，请提交实际入库提案。",
+        "proposal": {
+          "kind": "inventory_adjustment",
+          "target_id": "16:68",
+          "after_values": {
+            "on_hand_qty": 50
+          }
+        }
+      },
+      {
+        "ask": "刚才数量错了，改为入库30件，替换原提案。",
+        "proposal": {
+          "kind": "inventory_adjustment",
+          "target_id": "16:68",
+          "after_values": {
+            "on_hand_qty": 30
+          }
+        }
+      }
+    ]
+  }
+]

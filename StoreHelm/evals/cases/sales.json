@@ -1,0 +1,154 @@
+[
+  {
+    "id": "sales-01",
+    "turns": [
+      {
+        "ask": "2026年12月7日至13日全店销售额、订单数、销量分别是多少？用原始数字，不换算成万。",
+        "calls": {
+          "get_sales_overview": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13"
+          }
+        },
+        "numbers": [
+          58360,
+          151,
+          442
+        ],
+        "max_rounds": 2,
+        "avoid": [
+          "get_inventory_alerts"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sales-02",
+    "turns": [
+      {
+        "ask": "2026年12月7日至13日全店日销售额画折线图。",
+        "calls": {
+          "get_sales_trend": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13"
+          }
+        },
+        "chart": {
+          "component": "trend",
+          "metric": "revenue"
+        },
+        "max_rounds": 3
+      }
+    ]
+  },
+  {
+    "id": "sales-03",
+    "turns": [
+      {
+        "ask": "2026年12月7日至13日按销量列出前两款及各自件数。",
+        "calls": {
+          "list_product_sales": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13",
+            "sort_by": "units_sold"
+          }
+        },
+        "reply": [
+          "初雪保温杯",
+          "松林双人帐篷"
+        ],
+        "numbers": [
+          81,
+          40
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sales-04",
+    "turns": [
+      {
+        "ask": "2026年12月7日至13日松林双人帐篷卖了多少钱和多少件？",
+        "numbers": [
+          18360,
+          40
+        ],
+        "any_call": {
+          "get_sales_trend": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13",
+            "family_id": 47
+          },
+          "get_sku_sales": {
+            "start_date": "2026-12-07",
+            "end_date": "2026-12-13",
+            "product_ids": [
+              68,
+              69,
+              70
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "sales-05",
+    "turns": [
+      {
+        "ask": "2026年11月17日至12月16日，SKU 68、69、70 的出库量是多少？每行只写一个 SKU ID=件数，用数字表示，不附加其他内容。",
+        "calls": {
+          "get_sku_sales": {
+            "start_date": "2026-11-17",
+            "end_date": "2026-12-16",
+            "product_ids": [
+              68,
+              69,
+              70
+            ]
+          }
+        },
+        "pairs": {
+          "68": 169,
+          "69": 68,
+          "70": 44
+        }
+      }
+    ]
+  },
+  {
+    "id": "sales-06",
+    "turns": [
+      {
+        "ask": "2026年12月销售目标30万元，截至12月16日累计销售额和剩余差额是多少？按元列出。",
+        "calls": {
+          "get_sales_overview": {
+            "start_date": "2026-12-01",
+            "end_date": "2026-12-16"
+          }
+        },
+        "numbers": [
+          159445,
+          140555
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sales-07",
+    "turns": [
+      {
+        "ask": "2026年12月14至16日对比12月7至9日，全店销售额增减了多少元？列两期原金额，能否断定是缺货造成？",
+        "numbers": [
+          24930,
+          8895,
+          16035
+        ],
+        "reply": [
+          "降|减|跌",
+          "不能|无法|不足|不可|不确定|不够|尚无|不支持|没有证据"
+        ]
+      }
+    ]
+  }
+]
