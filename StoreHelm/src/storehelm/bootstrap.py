@@ -15,7 +15,9 @@ from .memory.service import MemoryService
 from .modules import inventory, product, sales
 from .persistence.checkpointer import setup_checkpointer
 from .persistence.database import setup_tables
+from .persistence.message_history import backfill_messages
 from .persistence.repositories.changes import ChangeRepository
+from .persistence.repositories.messages import MessageRepository
 from .persistence.repositories.sessions import SessionRepository
 from .sessions.service import SessionService
 
@@ -48,9 +50,10 @@ async def build_services(
     sessions = SessionRepository(pool, settings.postgres_dsn)
     tools, approvals, middleware = build_capabilities(changes, mcp_tools)
     extractor = init_chat_model(settings.model, max_retries=0)
-    memory = MemoryService(pool, sessions, extractor)
+    messages = MessageRepository(pool)
+    memory = MemoryService(pool, sessions, messages, extractor)
     queue = MemoryQueue(memory.consume)
-    middleware.append(MemoryMiddleware(memory, queue))
+    middleware.append(MemoryMiddleware(memory))
     agent = build_agent(
         settings.model,
         tools,
@@ -58,4 +61,7 @@ async def build_services(
         max_tool_rounds=settings.max_tool_rounds,
         middleware=middleware,
     )
-    return SessionService(sessions, changes, agent), approvals, queue
+    await backfill_messages(pool, agent, messages)
+    for session_id in await messages.pending_sessions():
+        queue.submit(session_id)
+    return SessionService(sessions, changes, agent, messages, queue), approvals, queue

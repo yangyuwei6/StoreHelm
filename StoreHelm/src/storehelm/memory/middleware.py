@@ -1,20 +1,17 @@
 import logging
-from uuid import UUID
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest
 from langchain_core.messages import HumanMessage
 
 from ..agent.state import StoreHelmState
-from .queue import MemoryQueue
-from .service import MemoryService, filter_messages
+from .service import MemoryService
 
 logger = logging.getLogger(__name__)
 
 
 class MemoryMiddleware(AgentMiddleware):
-    def __init__(self, service: MemoryService, queue: MemoryQueue):
+    def __init__(self, service: MemoryService):
         self.service = service
-        self.queue = queue
 
     async def abefore_agent(self, state: StoreHelmState, runtime):
         if "memory_snapshot" in state:
@@ -31,8 +28,3 @@ class MemoryMiddleware(AgentMiddleware):
         if snapshot := request.state.get("memory_snapshot"):
             request = request.override(messages=[HumanMessage(snapshot), *request.messages])
         return await handler(request)
-
-    async def aafter_agent(self, state: StoreHelmState, runtime):
-        messages = filter_messages(state["messages"])
-        if {m.role for m in messages} == {"user", "assistant"}:
-            self.queue.submit(UUID(runtime.execution_info.thread_id), messages)

@@ -5,12 +5,13 @@ from collections import Counter
 from uuid import UUID
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from ..persistence.repositories.memories import MemoryRepository
+from ..persistence.repositories.messages import MessageRepository
 from ..persistence.repositories.sessions import SessionRepository
 from .prompts import EXTRACTION_PROMPT, MEMORY_CONTEXT_TEMPLATE
 from .schemas import Add, Delete, Extraction, Memory, Message, Operation
@@ -25,28 +26,6 @@ CREDENTIAL = re.compile(
 LABELS = {"constraint": "约束", "profile": "画像", "preference": "偏好"}
 TOKEN_BUDGET = 2_000
 MAX_MEMORIES = 100
-
-
-def filter_messages(messages: list[BaseMessage]) -> list[Message]:
-    result = []
-    for message in messages:
-        meta = message.additional_kwargs
-        if meta.get("lc_source") == "summarization" or meta.get("hidden"):
-            continue
-        if isinstance(message, HumanMessage):
-            role = "user"
-        elif isinstance(message, AIMessage):
-            if (message.tool_calls or message.invalid_tool_calls
-                    or meta.get("tool_calls") or meta.get("function_call")):
-                continue
-            role = "assistant"
-        else:
-            continue
-        text = message.text.strip()
-        if text and not CREDENTIAL.search(text):
-            received_at = meta.get("received_at") if role == "user" else None
-            result.append(Message(message.id, role, text, received_at))
-    return result
 
 
 def render_snapshot(memories: list[Memory]) -> str:
@@ -85,10 +64,15 @@ def admitted(operations: list[Operation], sources: dict[str, Message], existing:
 
 class MemoryService:
     def __init__(
-        self, pool: AsyncConnectionPool, sessions: SessionRepository, model: BaseChatModel
+        self,
+        pool: AsyncConnectionPool,
+        sessions: SessionRepository,
+        messages: MessageRepository,
+        model: BaseChatModel,
     ):
         self.pool = pool
         self.sessions = sessions
+        self.messages = messages
         self.memories = MemoryRepository(pool)
         self.model = model.bind(response_format={"type": "json_object"})
         schema = json.dumps(Extraction.model_json_schema(), ensure_ascii=False)
@@ -97,19 +81,14 @@ class MemoryService:
     async def snapshot(self) -> str:
         return render_snapshot(await self.memories.list_memories())
 
-    async def consume(self, thread_id: UUID, messages: list[Message]):
-        last_id = messages[-1].id
-        if not last_id:
-            logger.warning("Missing memory message ID for %s", thread_id)
-            return
-        watermark = await self.sessions.memory_watermark(thread_id)
-        if watermark:
-            start = next((i + 1 for i, m in enumerate(messages) if m.id == watermark), 0)
-            messages = messages[start:]
+    async def consume(self, thread_id: UUID):
+        messages = await self.messages.unprocessed(thread_id)
         if not messages:
             return
 
-        existing, changes = await self._extract(messages)
+        # 过滤前确定批次终点，只有凭据的消息也不必反复检查。
+        last_id = messages[-1].id
+        existing, changes = await self._extract([m for m in messages if not CREDENTIAL.search(m.text)])
         async with self.pool.connection() as conn, conn.transaction():
             await self._apply(conn, thread_id, existing, changes)
             await self.sessions.advance_watermark(conn, thread_id, last_id)

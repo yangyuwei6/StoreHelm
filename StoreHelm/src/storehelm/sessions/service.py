@@ -6,8 +6,10 @@ from uuid import UUID
 
 from langgraph.graph.state import CompiledStateGraph
 
-from ..agent.runtime import get_session_messages, stream_turn
+from ..agent.runtime import stream_turn
+from ..memory.queue import MemoryQueue
 from ..persistence.repositories.changes import ChangeRepository
+from ..persistence.repositories.messages import MessageRepository
 from ..persistence.repositories.sessions import SessionRepository
 
 
@@ -20,7 +22,16 @@ class SessionBusy(Exception):
 
 
 class SessionService:
-    def __init__(self, store: SessionRepository, changes: ChangeRepository, agent: CompiledStateGraph):
+    def __init__(
+        self,
+        store: SessionRepository,
+        changes: ChangeRepository,
+        agent: CompiledStateGraph,
+        messages: MessageRepository,
+        queue: MemoryQueue,
+    ):
+        self._messages = messages
+        self._queue = queue
         self._store = store
         self._changes = changes
         self._agent = agent
@@ -41,8 +52,13 @@ class SessionService:
             await self._store.touch(session_id, message[:80])
             yield session_id
 
-    def stream(self, session_id: UUID, message: str, received_at: datetime) -> AsyncIterator[tuple[str, dict]]:
-        return stream_turn(self._agent, str(session_id), message, received_at)
+    async def stream(self, session_id: UUID, message: str, received_at: datetime) -> AsyncIterator[tuple[str, dict]]:
+        await self._messages.save_user(session_id, message, received_at)
+        replies = []
+        async for event in stream_turn(self._agent, str(session_id), message, received_at, replies):
+            yield event
+        await self._messages.save_reply(session_id, replies)
+        self._queue.submit(session_id)
 
     async def read(self, session_id: UUID) -> dict:
         if not await self._store.exists(session_id):
@@ -52,6 +68,6 @@ class SessionService:
     async def snapshot(self, session_id: UUID) -> dict:
         """历史会话与流式响应共用同一份会话视图。"""
         return {
-            "messages": await get_session_messages(self._agent, str(session_id)),
+            "messages": await self._messages.history(session_id),
             "changes": [asdict(change) for change in await self._changes.for_session(session_id)],
         }

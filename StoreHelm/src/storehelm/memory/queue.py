@@ -5,34 +5,31 @@ from dataclasses import dataclass
 from time import monotonic
 from uuid import UUID
 
-from .schemas import Message
-
 logger = logging.getLogger(__name__)
 
 
 @dataclass
 class Pending:
-    messages: list[Message]
     first: float
     due: float
 
 
 class MemoryQueue:
-    """同一事件循环内，每个会话只保留最新的待处理快照。"""
+    """按会话合并提取任务，消费时再从数据库读取增量消息。"""
 
-    def __init__(self, consume: Callable[[UUID, list[Message]], Awaitable[None]]):
+    def __init__(self, consume: Callable[[UUID], Awaitable[None]]):
         self._consume = consume
         self._pending: dict[UUID, Pending] = {}
         self._wake = asyncio.Event()
         self._closing = False
 
-    def submit(self, thread_id: UUID, messages: list[Message]):
+    def submit(self, thread_id: UUID):
         if self._closing:
             return
         now = monotonic()
         previous = self._pending.get(thread_id)
         first = previous.first if previous else now
-        self._pending[thread_id] = Pending(messages, first, min(now + 30, first + 120))
+        self._pending[thread_id] = Pending(first, min(now + 30, first + 120))
         self._wake.set()
 
     async def run(self):
@@ -53,7 +50,7 @@ class MemoryQueue:
 
             del self._pending[thread_id]
             try:
-                await self._consume(thread_id, job.messages)
+                await self._consume(thread_id)
             except Exception as exc:
                 logger.warning("Memory extraction failed for %s: %s", thread_id, type(exc).__name__)
 

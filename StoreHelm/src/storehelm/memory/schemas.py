@@ -8,10 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 MemoryCategory = Literal["profile", "preference", "constraint"]
 
 
-# 后台队列中的单条消息，只有用户消息携带服务端接收时间。
+# 从消息表读出的增量对话，只有用户消息携带服务端接收时间。
 @dataclass(frozen=True)
 class Message:
-    id: str | None
+    id: int
     role: Literal["user", "assistant"]
     text: str
     received_at: datetime | None = None
