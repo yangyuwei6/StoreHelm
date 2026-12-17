@@ -4,20 +4,23 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from ...memory.schemas import Memory, MemoryCategory
+
 
 class MemoryRepository:
     def __init__(self, pool: AsyncConnectionPool):
         self._pool = pool
 
-    async def list_memories(self) -> list[dict]:
+    async def list_memories(self) -> list[Memory]:
         async with self._pool.connection() as conn:
             cursor = await conn.execute(
-                """SELECT id, content, category FROM memories
+                """SELECT id, content, category, source_session_id, source_message_at, created_at, updated_at
+                   FROM memories
                    ORDER BY (category = 'constraint') DESC, updated_at DESC, id"""
             )
-            return await cursor.fetchall()
+            return [Memory(**row) for row in await cursor.fetchall()]
 
-    async def add(self, conn: AsyncConnection, content: str, category: str,
+    async def add(self, conn: AsyncConnection, content: str, category: MemoryCategory,
                   session_id: UUID, received_at: datetime):
         await conn.execute(
             """INSERT INTO memories (content, category, source_session_id, source_message_at)
@@ -26,7 +29,7 @@ class MemoryRepository:
         )
 
     async def update(self, conn: AsyncConnection, memory_id: UUID, content: str,
-                     category: str, session_id: UUID, received_at: datetime) -> bool:
+                     category: MemoryCategory, session_id: UUID, received_at: datetime) -> bool:
         cursor = await conn.execute(
             """UPDATE memories SET content = %s, category = %s, source_session_id = %s,
                       source_message_at = %s, updated_at = now()

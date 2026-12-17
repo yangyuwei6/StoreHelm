@@ -7,7 +7,7 @@
 - [StoreHelm](StoreHelm/AGENTS.md) 负责 Agent、会话和审批，通过 MCP 调用电商工具。
 - [mcp-server](mcp-server/AGENTS.md) 将工具调用转换为 Go HTTP 请求。
 - [commerce-go](commerce-go/AGENTS.md) 负责电商业务规则、数据和事务。
-- `commerce-agents-main/` 仅供参考，保持在 Git 跟踪范围之外。
+- 本地下载的外部项目仅供查阅，保持在 Git 跟踪范围之外。
 
 ## 通用约定
 

@@ -6,6 +6,6 @@ __pycache__/
 *.exe
 /.idea/
 
-# 本地参考资料
-/commerce-agents-main/
-/docs/merchant-agent-reference-zh/
+# 本地资料
+/commerce-*-main/
+/docs/*-reference-zh/

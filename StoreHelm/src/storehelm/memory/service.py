@@ -12,8 +12,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from ..persistence.repositories.memories import MemoryRepository
 from ..persistence.repositories.sessions import SessionRepository
-from .prompts import EXTRACTION_PROMPT, REFERENCE
-from .schemas import Add, Delete, Extraction, Message, Operation
+from .prompts import EXTRACTION_PROMPT, MEMORY_CONTEXT_TEMPLATE
+from .schemas import Add, Delete, Extraction, Memory, Message, Operation
 
 logger = logging.getLogger(__name__)
 
@@ -49,27 +49,27 @@ def filter_messages(messages: list[BaseMessage]) -> list[Message]:
     return result
 
 
-def render_snapshot(memories: list[dict]) -> str:
+def render_snapshot(memories: list[Memory]) -> str:
     """仓储已按约束优先、更新时间倒序排列。"""
     if not memories:
         return ""
     lines = []
     # 中文记忆按约 1.5 字符一个 Token 估算。
-    tokens = count_tokens_approximately([HumanMessage(REFERENCE.format(facts=""))], chars_per_token=1.5)
-    for row in memories:
-        category = row["category"]
-        line = f"- [{LABELS[category]}] {row['content']}"
+    empty = MEMORY_CONTEXT_TEMPLATE.format(facts="")
+    tokens = count_tokens_approximately([HumanMessage(empty)], chars_per_token=1.5)
+    for memory in memories:
+        line = f"- [{LABELS[memory.category]}] {memory.content}"
         cost = count_tokens_approximately([HumanMessage(line)], chars_per_token=1.5)
-        if category != "constraint" and tokens + cost > TOKEN_BUDGET:
+        if memory.category != "constraint" and tokens + cost > TOKEN_BUDGET:
             continue
         lines.append(line)
         tokens += cost
     if tokens > TOKEN_BUDGET:
         logger.warning("Memory constraints exceed token budget: %d", tokens)
-    return REFERENCE.format(facts="\n".join(lines)) if lines else ""
+    return MEMORY_CONTEXT_TEMPLATE.format(facts="\n".join(lines)) if lines else ""
 
 
-def admitted(operations: list[Operation], sources: dict[str, Message], existing: dict):
+def admitted(operations: list[Operation], sources: dict[str, Message], existing: dict[UUID, Memory]):
     targets = Counter(op.id for op in operations if not isinstance(op, Add))
     for op in operations:
         source = sources.get(op.source_id)
@@ -127,17 +127,20 @@ class MemoryService:
         if not sources:
             return {}, []
         memories = await self.memories.list_memories()
-        data = json.dumps(
-            {"memories": memories, "messages": dialogue}, ensure_ascii=False, default=str
-        )
+        # 提取模型只需要记忆编号、正文和分类。
+        facts = [
+            {"id": str(memory.id), "content": memory.content, "category": memory.category}
+            for memory in memories
+        ]
+        data = json.dumps({"memories": facts, "messages": dialogue}, ensure_ascii=False)
         reply = await self.model.ainvoke([("system", self.prompt), ("user", data)])
         result = Extraction.model_validate_json(reply.text)
-        existing = {row["id"]: row for row in memories}
+        existing = {memory.id: memory for memory in memories}
         return existing, list(admitted(result.operations, sources, existing))
 
-    async def _apply(self, conn: AsyncConnection, thread_id: UUID, existing: dict, changes):
+    async def _apply(self, conn: AsyncConnection, thread_id: UUID, existing: dict[UUID, Memory], changes):
         # 单消费者串行写入，先处理已有记录，再按实际剩余容量新增。
-        contents = {row["content"].strip().casefold() for row in existing.values()}
+        contents = {memory.content.strip().casefold() for memory in existing.values()}
         additions = []
         for op, at in changes:
             if isinstance(op, Add):
@@ -145,14 +148,14 @@ class MemoryService:
                 continue
 
             old = existing[op.id]
-            previous = old["content"].strip().casefold()
+            previous = old.content.strip().casefold()
             if isinstance(op, Delete):
                 if await self.memories.delete(conn, op.id, at):
                     contents.remove(previous)
                 continue
 
             key = op.content.casefold()
-            if key == previous and op.category == old["category"]:
+            if key == previous and op.category == old.category:
                 await self.memories.confirm(conn, op.id, at)
             elif key == previous or key not in contents:
                 if await self.memories.update(conn, op.id, op.content, op.category, thread_id, at):

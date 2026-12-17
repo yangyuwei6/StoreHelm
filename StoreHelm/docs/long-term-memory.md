@@ -399,5 +399,4 @@ UUID 只能唯一标识一行记录。如果模型把同一偏好的不同说法
 
 - DeerFlow 的 [消息过滤](https://github.com/bytedance/deer-flow/blob/main/backend/packages/harness/deerflow/agents/memory/backends/deermem/deermem/core/message_processing.py)、[队列合并](https://github.com/bytedance/deer-flow/blob/main/backend/packages/harness/deerflow/agents/memory/backends/deermem/deermem/core/queue.py)、[增量提取与写入校验](https://github.com/bytedance/deer-flow/blob/main/backend/packages/harness/deerflow/agents/memory/backends/deermem/deermem/core/updater.py) 和 [提取提示词](https://github.com/bytedance/deer-flow/blob/main/backend/packages/harness/deerflow/agents/memory/backends/deermem/deermem/core/prompts/memory_update.chat.yaml)。
 - DeerFlow 的 [动态上下文中间件](https://github.com/bytedance/deer-flow/blob/main/backend/packages/harness/deerflow/agents/middlewares/dynamic_context_middleware.py) 提供会话冻结快照的思路。StoreHelm 将快照保存在独立状态字段中。
-- Anthropic 的 `commerce-common/commerce_common/types.py` 提供了三类记忆的划分思路。StoreHelm 将经营背景命名为 `profile`，与偏好和约束并列。
 - StoreHelm 使用 PostgreSQL 生成完整 UUID，按 ID 原位更新或删除。常规任务将记忆变更和会话进度放在同一事务中提交。

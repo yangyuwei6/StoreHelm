@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+MemoryCategory = Literal["profile", "preference", "constraint"]
+
 
 # 后台队列中的单条消息，只有用户消息携带服务端接收时间。
 @dataclass(frozen=True)
@@ -13,6 +15,18 @@ class Message:
     role: Literal["user", "assistant"]
     text: str
     received_at: datetime | None = None
+
+
+# 已持久化的长期记忆，来源时间取自用户消息的服务端接收时间。
+@dataclass(frozen=True)
+class Memory:
+    id: UUID
+    content: str
+    category: MemoryCategory
+    source_session_id: UUID
+    source_message_at: datetime
+    created_at: datetime
+    updated_at: datetime
 
 
 # 每次变更都要提供本批用户消息的编号和对应原话。
@@ -25,7 +39,7 @@ class Evidence(BaseModel):
 # 新增和修改共用的记忆正文、分类和写入准入标签。
 class Fact(Evidence):
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    category: Literal["profile", "preference", "constraint"]
+    category: MemoryCategory
     scope: Literal["merchant", "task"]
     durability: Literal["durable", "temporary"]
     authority: Literal["descriptive", "transactional"]
